@@ -8,12 +8,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   getCoreStatus,
+  getNistStatus,
   type CoreStatusResponse,
   type DatasetResponse,
   type LIBSRecipe,
   type ManifestRow,
+  type NISTStatusResponse,
   type StudyResponse,
 } from './api/client';
+import { NistSetupModal } from './components/NistSetupModal';
 import { InspectPage } from './pages/InspectPage';
 import { LoadPage } from './pages/LoadPage';
 import { NistTablesPage } from './pages/NistTablesPage';
@@ -52,6 +55,9 @@ export function App() {
   const [draftRows, setDraftRows] = useState<ManifestRow[]>([]);
   const [status, setStatus] = useState<CoreStatusResponse | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [nistStatus, setNistStatus] = useState<NISTStatusResponse | null>(null);
+  const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
+  const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
 
   const handleDatasetLoaded = useCallback((dataset: DatasetResponse | null) => {
     setActiveDataset(dataset);
@@ -73,11 +79,20 @@ export function App() {
       const s = await getCoreStatus();
       setStatus(s);
       setStatusError(null);
+      try {
+        const ns = await getNistStatus();
+        setNistStatus(ns);
+        if (!ns.handbook.exists && !setupDismissed) {
+          setShowSetupModal(true);
+        }
+      } catch {
+        // Non-fatal: Settings page will surface details if needed.
+      }
     } catch (err) {
       setStatus(null);
       setStatusError(err instanceof Error ? err.message : 'Backend unreachable');
     }
-  }, []);
+  }, [setupDismissed]);
 
   useEffect(() => {
     void refreshStatus();
@@ -167,6 +182,16 @@ export function App() {
           <SettingsPage coreStatus={status} onRefreshStatus={() => void refreshStatus()} />
         )}
       </main>
+      {showSetupModal && nistStatus && (
+        <NistSetupModal
+          nistStatus={nistStatus}
+          onBuilt={() => void refreshStatus()}
+          onDismiss={() => {
+            setShowSetupModal(false);
+            setSetupDismissed(true);
+          }}
+        />
+      )}
     </div>
   );
 }

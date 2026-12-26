@@ -85,7 +85,7 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
     buildJob && buildJob.total > 0 ? Math.round((buildJob.done / buildJob.total) * 100) : 0;
 
   return (
-    <div className="page">
+    <div className="page page-narrow">
       <header className="page-header">
         <h1>Settings</h1>
         <p className="muted">

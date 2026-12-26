@@ -130,7 +130,7 @@ export function NistTablesPage({ onNavigateToSettings }: NistTablesPageProps) {
   }
 
   return (
-    <div className="page">
+    <div className="page page-nist">
       <header className="page-header">
         <h1>Periodic Table & NIST Reference</h1>
         <p className="muted">
