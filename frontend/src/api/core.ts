@@ -13,6 +13,11 @@ export function getCoreStatus(): Promise<CoreStatusResponse> {
   return apiFetch<CoreStatusResponse>('/api/core/status');
 }
 
+/** List recent and active background jobs (`GET /api/core/jobs`). */
+export function listJobs(): Promise<JobListResponse> {
+  return apiFetch<JobListResponse>('/api/core/jobs');
+}
+
 /** Request cooperative cancellation of a queued or running job (`DELETE /api/core/jobs/{id}`). */
 export async function cancelJob(jobId: string): Promise<JobStatusResponse> {
   return apiFetch<JobStatusResponse>(`/api/core/jobs/${encodeURIComponent(jobId)}`, {

@@ -142,12 +142,13 @@ mapped to the 5 overarching phases.
   - *Done when*: A fresh Windows machine without conda/Node can download `LIBS_Viewer-Setup.exe` from
     GitHub, install with their chosen options, launch maximized, and run a complete LIBS study.
 
-### Discovered UI Bugs & Polish Backlog (fix in Chunk 3.5 before retiring Streamlit / `v0.3.0`)
-- [ ] **Launch maximized by default + 1440p / HiDPI scaling polish** (`webview.create_window(..., maximized=True)` in `launcher.py`, plus responsive typography/spacing & overall visual elevation so the app feels crisp and spacious on 1440p/4K monitors).
-- [ ] **Plotly double-click does not reset/autoscale the graph** (`SpectrumPlot.tsx` / `RatioPlot.tsx` — check explicit `xaxis.range` + `uirevision` interaction so double-clicking cleanly resets to full range / autoscale).
-- [ ] **Full-width / responsive plots & layout** (remove narrow max-width cap on plot pages so spectra & study figures expand smoothly across widescreen / fullscreen monitors).
-- [ ] **Inspect & Study UI/UX clarity pass** (reorganize controls into a desktop sidebar + full-width canvas so the spectrum stays front-and-center with zero scrolling, add **Split (Raw + Corrected)** vs **Corrected only** view with NIST markers on the corrected spectrum too, and make the Inspect -> Study flow intuitive).
-- [ ] **Transparent line detection & selection explanations** (clearly show *which* emission lines were chosen, *which* were rejected/skipped, and *why* — interferents, saturation, low SNR, or out-of-range — and support weighting/ranking by NIST transition probabilities $A_{ki}$ / Boltzmann expected strength once ASD lands).
+### Discovered UI Bugs & Polish Backlog (Chunk 3.5 + future UI/UX polish)
+- [x] **Launch maximized by default + 1440p / HiDPI scaling & viewport-filling plots** (`maximized=True`, `shadow=False`, sticky `.topbar`, viewport-aware `SpectrumPlot` height).
+- [x] **Plotly double-click autoscale fix** (`SpectrumPlot.tsx` & `RatioPlot.tsx` — `autorange: true`, `doubleClick: 'reset+autosize'`, `uirevision` keyed on `logScale` / `correctedOnly`).
+- [x] **Full-width / responsive plots & layout** (Inspect & Study 2-column desktop workspace, centered Load/Settings, square Periodic Table tiles).
+- [x] **Inspect & Study UI/UX clarity pass** (`Raw + Corrected` vs `Corrected only` with NIST markers on both, All-temperatures overlay, exposed `LIBSRecipe` controls, first-launch NIST Setup modal, Settings refresh/re-attach polish).
+- [x] **Transparent line detection & selection explanations (v1 — Handbook)** (`LineSelectionPanel` showing chosen vs rejected lines, exact reasons, filter pills, and click-to-zoom peak inspection).
+- [ ] **Future UI/UX & flexible multi-element recipes**: support customizable recipes & multi-element samples (e.g. alloys like 6061 Al / stainless steel where one sample tracks many target elements simultaneously, relaxing the single-element-per-sample study manifest rule).
 - [ ] **Future high-priority spectroscopy feature — Blank matrix background & multi-file corrected comparison** (designate a blank matrix `.tdms` file/shot as a physical background spectrum to subtract from or overlay against sample shots, and compare baseline-corrected spectra across multiple files side-by-side in Inspect).
 
 ---
@@ -203,10 +204,25 @@ mapped to the 5 overarching phases.
     1. **MCP Server** (`libs_viewer/mcp/`, Tiers 0–2 + chunked doc resources). Sanitize/relativize
        file paths in returned errors at the MCP boundary (against the configured data/output roots)
        so absolute host paths aren't leaked to LLMs while local UI errors stay detailed.
-    2. **NIST ASD** (`nist_asd.sqlite` + SQLite `ATTACH` + Boltzmann-weighted interferents + levels).
-       Building it is Tier 3: reuse the Chunk 2.2 job runner and the existing `/api/nist/build`
-       route (e.g. a `source=asd` option) and `libs-viewer nist build`, rather than adding a second
-       build path. Not exposed to MCP.
+    2. **NIST ASD + Saha-LTE + Element Identification Scoring** (`nist_asd.sqlite` + SQLite `ATTACH`):
+       - **Schema**: store observed *and* Ritz wavelengths ($\lambda_{\text{obs}}, \lambda_{\text{Ritz}}$),
+         ionization stage (I, II, …), Einstein transition probability ($A_{ki}$ in $\text{s}^{-1}$),
+         statistical weight ($g_k$), upper/lower energies ($E_k, E_i$), NIST accuracy grade (AA–E),
+         partition-function energy levels, and a **`has_aki` boolean flag** so heavy elements
+         ($Z = 29\text{--}99$) never silently drop strong observed lines that lack tabulated $A_{ki}$.
+       - **Saha-LTE synthetic relative intensities**:
+         $I_{ki} \propto \frac{A_{ki} g_k}{\lambda_{ki}} \exp(-E_k / k_B T_e)$ within each stage,
+         scaled across neutral (I) / ionic (II) stages via the Saha equation with user-adjustable
+         $T_e$ (default ~1.0 eV) and $n_e$ (default ~$10^{17}\text{ cm}^{-3}$) sliders to match
+         different laser energies / gate delays.
+       - **3-signal element confidence score**:
+         (a) *Presence/absence penalty* (sharply penalize candidates whose predicted strong lines are
+         missing in-window), (b) *Convolved template matching* (convolve Saha-LTE sticks with
+         spectrometer Gaussian/Voigt FWHM and compute cosine similarity / normalized cross-correlation
+         against the baseline-subtracted spectrum), and (c) *Self-absorption tolerance* (down-weight
+         intensity mismatches on ground-state resonance lines $E_i = 0$).
+       - Building `nist_asd.sqlite` stays Tier 3 via the existing `JobRunner`, `/api/nist/build`
+         (`source=asd`), and `libs-viewer nist build` — never exposed to MCP.
     3. **Auto-peak finding & labeling / autorun study** (`scipy.signal.find_peaks` matched against
        local NIST Handbook / ASD lines with wavelength tolerance + expected intensity ranking to
        auto-identify unknown peaks and seed a Study).

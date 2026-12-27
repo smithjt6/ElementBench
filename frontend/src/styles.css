@@ -831,6 +831,7 @@ code {
 }
 
 .workspace-sidebar .select-input,
+.workspace-sidebar input[type='text'],
 .workspace-sidebar input[type='number'],
 .workspace-sidebar input[type='range'] {
   width: 100%;
@@ -955,4 +956,61 @@ code {
   justify-content: flex-end;
   gap: 0.65rem;
   margin-top: 0.25rem;
+}
+
+/* Line-selection decision badges */
+.status-tag {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.status-tag-picked {
+  color: var(--ok);
+  border-color: rgba(61, 220, 132, 0.45);
+  background: rgba(61, 220, 132, 0.12);
+}
+
+.status-tag-interference {
+  color: var(--warn);
+  border-color: rgba(255, 176, 0, 0.45);
+  background: rgba(255, 176, 0, 0.12);
+}
+
+.status-tag-saturated {
+  color: var(--error);
+  border-color: rgba(255, 92, 124, 0.45);
+  background: rgba(255, 92, 124, 0.12);
+}
+
+.status-tag-detection,
+.status-tag-spacing,
+.status-tag-other {
+  color: var(--muted);
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.status-tag-backup {
+  color: var(--accent);
+  border-color: rgba(77, 163, 255, 0.4);
+  background: rgba(77, 163, 255, 0.1);
+}
+
+.line-row-picked {
+  background: rgba(61, 220, 132, 0.05);
+}
+
+.line-reason-cell {
+  white-space: normal !important;
+  min-width: 200px;
+}
+
+.btn-xs {
+  padding: 0.22rem 0.55rem;
+  font-size: 0.78rem;
 }

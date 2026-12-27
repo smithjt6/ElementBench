@@ -6,9 +6,14 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { cancelJob, type CoreStatusResponse } from '../api/core';
+import { cancelJob, listJobs, type CoreStatusResponse } from '../api/core';
 import { ApiError, streamJobEvents, type JobStatusResponse } from '../api/http';
 import { getNistStatus, startNistBuild, type NISTStatusResponse } from '../api/nist';
+
+function normalizeSymbol(raw: string): string {
+  const t = raw.trim();
+  return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
+}
 
 interface SettingsPageProps {
   coreStatus: CoreStatusResponse | null;
@@ -21,30 +26,89 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
   const [forceRefresh, setForceRefresh] = useState(false);
   const [useCache, setUseCache] = useState(true);
   const [buildJob, setBuildJob] = useState<JobStatusResponse | null>(null);
+  const [startingBuild, setStartingBuild] = useState(false);
+  const [refreshingCore, setRefreshingCore] = useState(false);
+  const [checkingNist, setCheckingNist] = useState(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const refreshNistStatus = useCallback(async () => {
+  const refreshNistStatus = useCallback(async (showFeedback = false) => {
+    setCheckingNist(true);
     try {
       const s = await getNistStatus();
       setNistStatus(s);
       setError(null);
+      if (showFeedback) {
+        setLastCheckedAt(new Date().toLocaleTimeString());
+      }
     } catch (err) {
       setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+    } finally {
+      setCheckingNist(false);
     }
   }, []);
 
+  const attachToJob = useCallback(
+    async (jobId: string) => {
+      try {
+        const finalJob = await streamJobEvents(jobId, (ev) => setBuildJob(ev));
+        setBuildJob(null);
+        if (finalJob.state === 'cancelled') {
+          setNotice('NIST database build was cancelled.');
+        } else if (finalJob.state === 'failed') {
+          setError(finalJob.error ?? 'NIST database build failed.');
+        } else {
+          setNotice('NIST Handbook database build finished.');
+          await refreshNistStatus(true);
+          onRefreshStatus();
+        }
+      } catch (err) {
+        setBuildJob(null);
+        setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+      }
+    },
+    [refreshNistStatus, onRefreshStatus],
+  );
+
   useEffect(() => {
-    void refreshNistStatus();
-  }, [refreshNistStatus]);
+    void refreshNistStatus(false);
+    // Re-attach if a NIST build job is already active (e.g. started before switching tabs).
+    void listJobs()
+      .then((res) => {
+        const active = res.jobs.find(
+          (j) => j.kind === 'nist.build' && (j.state === 'queued' || j.state === 'running'),
+        );
+        if (active) {
+          setBuildJob(active);
+          void attachToJob(active.job_id);
+        }
+      })
+      .catch(() => {
+        // Ignore if backend is offline
+      });
+  }, [refreshNistStatus, attachToJob]);
+
+  async function handleRefreshCore() {
+    setRefreshingCore(true);
+    try {
+      await Promise.resolve(onRefreshStatus());
+      await refreshNistStatus(true);
+    } finally {
+      setRefreshingCore(false);
+    }
+  }
 
   async function handleStartBuild() {
+    if (startingBuild || buildJob !== null) return;
     setError(null);
     setNotice(null);
+    setStartingBuild(true);
+
     const parsedElements = elementsText.trim()
       ? elementsText
           .split(/[\s,]+/)
-          .map((s) => s.trim())
+          .map(normalizeSymbol)
           .filter(Boolean)
       : null;
 
@@ -55,20 +119,12 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
         force_refresh: forceRefresh,
         use_cache: useCache,
       });
-      const finalJob = await streamJobEvents(submitted.job_id, (ev) => setBuildJob(ev));
-      setBuildJob(null);
-      if (finalJob.state === 'cancelled') {
-        setNotice('NIST database build was cancelled.');
-      } else if (finalJob.state === 'failed') {
-        setError(finalJob.error ?? 'NIST database build failed.');
-      } else {
-        setNotice('NIST Handbook database build finished.');
-        await refreshNistStatus();
-        onRefreshStatus();
-      }
+      await attachToJob(submitted.job_id);
     } catch (err) {
       setBuildJob(null);
       setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+    } finally {
+      setStartingBuild(false);
     }
   }
 
@@ -96,9 +152,17 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
       {/* Core status & paths */}
       <section className="card">
         <div className="section-header">
-          <h2>Local environment & SessionStore</h2>
-          <button type="button" className="btn-secondary" onClick={onRefreshStatus}>
-            Refresh
+          <div>
+            <h2>Local environment &amp; SessionStore</h2>
+            {lastCheckedAt && <p className="muted">Last refreshed at {lastCheckedAt}</p>}
+          </div>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={refreshingCore}
+            onClick={() => void handleRefreshCore()}
+          >
+            {refreshingCore ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
 
@@ -138,8 +202,13 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
               local raw-page cache for offline rebuilds. Never exposed to LLMs / MCP.
             </p>
           </div>
-          <button type="button" className="btn-secondary" onClick={() => void refreshNistStatus()}>
-            Check status
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={checkingNist}
+            onClick={() => void refreshNistStatus(true)}
+          >
+            {checkingNist ? 'Checking...' : 'Check status'}
           </button>
         </div>
 
@@ -226,10 +295,14 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
           <button
             type="button"
             className="btn-primary"
-            disabled={buildJob !== null}
+            disabled={startingBuild || buildJob !== null}
             onClick={() => void handleStartBuild()}
           >
-            {buildJob ? 'Building NIST DB...' : 'Build / refresh Handbook DB'}
+            {startingBuild && !buildJob
+              ? 'Starting build...'
+              : buildJob
+                ? 'Building NIST DB...'
+                : 'Build / refresh Handbook DB'}
           </button>
           {buildJob && (
             <button type="button" className="btn-secondary" onClick={() => void handleCancelBuild()}>

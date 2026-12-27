@@ -26,20 +26,28 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
   const [buildMode, setBuildMode] = useState<'all' | 'subset'>('all');
   const [subsetText, setSubsetText] = useState<string>('Ce, Gd');
   const [job, setJob] = useState<JobStatusResponse | null>(null);
+  const [starting, setStarting] = useState<boolean>(false);
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isRunning = job !== null && (job.state === 'queued' || job.state === 'running');
+  const isRunning = starting || (job !== null && (job.state === 'queued' || job.state === 'running'));
   const pct = job && job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
 
   /** Kick off `POST /api/nist/build` and stream live progress updates. */
   async function handleStartBuild() {
+    if (isRunning) return;
     setError(null);
     setDoneMessage(null);
 
     const elements =
       buildMode === 'subset'
-        ? subsetText.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)
+        ? subsetText
+            .split(/[\s,]+/)
+            .map((s) => {
+              const t = s.trim();
+              return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
+            })
+            .filter(Boolean)
         : null;
 
     if (buildMode === 'subset' && elements?.length === 0) {
@@ -47,6 +55,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
       return;
     }
 
+    setStarting(true);
     try {
       const submitted = await startNistBuild({
         source: 'handbook',
@@ -72,6 +81,8 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
           ? err.message
           : 'Failed to start NIST build. Please try again.',
       );
+    } finally {
+      setStarting(false);
     }
   }
 

@@ -6,7 +6,7 @@
  * zero Python round-trips.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Plotly from 'plotly.js-gl2d-dist-min';
 import type { Config, Data, Layout, Shape } from 'plotly.js';
 import type { Float32Frame } from '../api/binary';
@@ -71,9 +71,22 @@ export function SpectrumPlot({
   baselineMode = 'split',
 }: SpectrumPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [viewportH, setViewportH] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 900,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setViewportH(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   // Also set on the container: Plotly drops `layout.height` when it resizes and measures the element.
   const isSplit = showBaseline && baselineFrame !== null && baselineMode === 'split';
-  const plotHeight = isSplit ? 740 : 620;
+  const plotHeight = isSplit
+    ? Math.max(660, Math.min(1150, viewportH - 250))
+    : Math.max(540, Math.min(1050, viewportH - 270));
 
   useEffect(() => {
     const el = containerRef.current;

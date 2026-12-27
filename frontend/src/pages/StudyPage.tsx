@@ -1,8 +1,11 @@
 /**
- * Study page (Chunk 3.3):
- *   - Applies the typed `LIBSRecipe` carried over from Inspect
+ * Study page (Chunks 3.3 & 3.5):
+ *   - 2-column desktop workspace matching Inspect (left Recipe sidebar + full-width results canvas)
+ *   - Exposes key LIBSRecipe knobs (ref temperature, lines/element, min prominence, extra interferents)
  *   - Runs `POST /api/libs/studies` in the background with live streamed NDJSON progress & Cancel
- *   - Displays RatioPlot, per-sample spectrum/baseline/measured-lines inspector, 5 tables, and .zip export
+ *   - Displays full-width RatioPlot, single-or-all-temperature spectrum inspector (Raw+Corrected /
+ *     Corrected-only), transparent LineSelectionPanel (chosen vs rejected + click-to-zoom),
+ *     all data tables, and `.zip` export
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -23,10 +26,11 @@ import {
 import type { NISTLineRecord } from '../api/nist';
 import { findMissingManifestLabels } from '../api/nistFilter';
 import { DataTable } from '../components/DataTable';
+import { LineSelectionPanel } from '../components/LineSelectionPanel';
 import { RatioPlot } from '../components/RatioPlot';
 import { SpectrumPlot } from '../components/SpectrumPlot';
 
-type StudyTab = 'figures' | 'r_rel' | 'r_direct' | 'areas' | 'scatter' | 'lines';
+type StudyTab = 'figures' | 'lines' | 'r_rel' | 'r_direct' | 'areas' | 'scatter';
 
 interface StudyPageProps {
   dataset: DatasetResponse | null;
@@ -49,9 +53,14 @@ export function StudyPage({
   onNavigateToLoad,
   onNavigateToInspect,
 }: StudyPageProps) {
-  // Run configuration
+  // Run configuration (wired straight into LIBSRecipe)
   const [useMarkedLines, setUseMarkedLines] = useState<boolean>(false);
   const [refTemp, setRefTemp] = useState<number>(recipe.ref ?? 300);
+  const [nLines, setNLines] = useState<number>(recipe.n_lines ?? 4);
+  const [minProminence, setMinProminence] = useState<number>(recipe.min_prominence ?? 0.25);
+  const [interferentsText, setInterferentsText] = useState<string>(
+    (recipe.interferents ?? []).join(', '),
+  );
   const [scatter, setScatter] = useState<boolean>(recipe.scatter ?? true);
   const [patternFallback, setPatternFallback] = useState<string>('');
   const [tempsFallback, setTempsFallback] = useState<string>('');
@@ -65,18 +74,25 @@ export function StudyPage({
   const [tab, setTab] = useState<StudyTab>('figures');
   const [logY, setLogY] = useState<boolean>(true);
   const [selectedSample, setSelectedSample] = useState<string>('');
-  const [selectedTemp, setSelectedTemp] = useState<number | null>(null);
+  /** `'all'` overlays every temperature of the sample in one plot; otherwise a numeric string. */
+  const [selectedTempKey, setSelectedTempKey] = useState<string>('all');
   const [showStudyBaseline, setShowStudyBaseline] = useState<boolean>(true);
+  const [studyBaselineMode, setStudyBaselineMode] = useState<'split' | 'corrected'>('split');
   const [studyWlMin, setStudyWlMin] = useState<number | null>(null);
   const [studyWlMax, setStudyWlMax] = useState<number | null>(null);
+  const [inspectedCandidate, setInspectedCandidate] = useState<{
+    label: string;
+    wavelength_nm: number;
+  } | null>(null);
   const [studyFrame, setStudyFrame] = useState<Float32Frame | null>(null);
 
   // Keep selected sample/temperature synced when a new study completes
   useEffect(() => {
     if (!activeStudy || activeStudy.samples.length === 0) {
       setSelectedSample('');
-      setSelectedTemp(null);
+      setSelectedTempKey('all');
       setStudyFrame(null);
+      setInspectedCandidate(null);
       return;
     }
     const sample = activeStudy.samples.includes(selectedSample)
@@ -84,19 +100,23 @@ export function StudyPage({
       : activeStudy.samples[0];
     setSelectedSample(sample);
     const temps = activeStudy.temperatures[sample] ?? [];
-    setSelectedTemp((prev) => (prev !== null && temps.includes(prev) ? prev : (temps[0] ?? null)));
-  }, [activeStudy, selectedSample]);
+    if (selectedTempKey !== 'all' && !temps.some((t) => String(t) === selectedTempKey)) {
+      setSelectedTempKey('all');
+    }
+  }, [activeStudy, selectedSample, selectedTempKey]);
 
-  // Fetch the selected study sample's binary Float32 spectrum (+ baseline if toggled)
+  // Fetch the selected study sample's binary Float32 spectrum (single temp or all temperatures)
   useEffect(() => {
-    if (!activeStudy || !selectedSample || selectedTemp === null) {
+    if (!activeStudy || !selectedSample) {
       setStudyFrame(null);
       return;
     }
     const controller = new AbortController();
+    const numericTemp = selectedTempKey === 'all' ? null : Number(selectedTempKey);
+
     void getStudySpectrum(activeStudy.study_id, {
       sample: selectedSample,
-      temperature: selectedTemp,
+      temperature: numericTemp !== null && Number.isFinite(numericTemp) ? numericTemp : null,
       baseline: showStudyBaseline,
       signal: controller.signal,
     })
@@ -114,41 +134,55 @@ export function StudyPage({
         setError(err instanceof Error ? err.message : String(err));
       });
     return () => controller.abort();
-  }, [activeStudy, selectedSample, selectedTemp, showStudyBaseline]);
+  }, [activeStudy, selectedSample, selectedTempKey, showStudyBaseline]);
 
   const draftGaps = useMemo(() => findMissingManifestLabels(draftRows), [draftRows]);
   const draftReady = Object.keys(draftGaps).length === 0;
   const markedLines = recipe.lines ?? null;
   const hasMarkedLines = markedLines !== null && Object.keys(markedLines).length > 0;
 
-  // Split studyFrame (which holds both `<t>` and `baseline:<t>` / `corrected:<t>`) for SpectrumPlot
+  // Split studyFrame (supporting both single-temperature and All-temperatures overlay)
   const { rawFrame, baseFrame } = useMemo(() => {
-    if (!studyFrame || selectedTemp === null) return { rawFrame: null, baseFrame: null };
-    const tKey = `${selectedTemp}`;
-    const rawSeries = studyFrame.series[tKey];
-    if (!rawSeries) return { rawFrame: null, baseFrame: null };
+    if (!studyFrame) return { rawFrame: null, baseFrame: null };
 
+    const rawNames = studyFrame.header.series_names.filter(
+      (n) => !n.startsWith('baseline:') && !n.startsWith('corrected:'),
+    );
+    if (rawNames.length === 0) return { rawFrame: null, baseFrame: null };
+
+    const rawSeries: Record<string, Float32Array> = {};
+    const baseNames: string[] = [];
+    const baseSeries: Record<string, Float32Array> = {};
+
+    for (const name of rawNames) {
+      const displayName = `${name} °C`;
+      rawSeries[displayName] = studyFrame.series[name];
+      const bArr = studyFrame.series[`baseline:${name}`];
+      const cArr = studyFrame.series[`corrected:${name}`];
+      if (bArr && cArr) {
+        baseNames.push(`baseline:${displayName}`, `corrected:${displayName}`);
+        baseSeries[`baseline:${displayName}`] = bArr;
+        baseSeries[`corrected:${displayName}`] = cArr;
+      }
+    }
+
+    const displayNames = rawNames.map((n) => `${n} °C`);
     const raw: Float32Frame = {
-      header: { ...studyFrame.header, series_names: [tKey] },
+      header: { ...studyFrame.header, series_names: displayNames },
       wl: studyFrame.wl,
-      series: { [tKey]: rawSeries },
+      series: rawSeries,
     };
-
-    const bArr = studyFrame.series[`baseline:${tKey}`];
-    const cArr = studyFrame.series[`corrected:${tKey}`];
     const base: Float32Frame | null =
-      bArr && cArr
+      baseNames.length > 0
         ? {
-            header: {
-              ...studyFrame.header,
-              series_names: [`baseline:${tKey}`, `corrected:${tKey}`],
-            },
+            header: { ...studyFrame.header, series_names: baseNames },
             wl: studyFrame.wl,
-            series: { [`baseline:${tKey}`]: bArr, [`corrected:${tKey}`]: cArr },
+            series: baseSeries,
           }
         : null;
+
     return { rawFrame: raw, baseFrame: base };
-  }, [studyFrame, selectedTemp]);
+  }, [studyFrame]);
 
   const measuredLineMarkers = useMemo<Record<string, NISTLineRecord[]>>(() => {
     const out: Record<string, NISTLineRecord[]> = {};
@@ -160,12 +194,36 @@ export function StudyPage({
       intensity: null,
     }));
     if (records.length > 0) out['Measured'] = records;
+
+    if (inspectedCandidate) {
+      const alreadyMeasured = records.some(
+        (r) => Math.abs(r.wavelength_nm - inspectedCandidate.wavelength_nm) < 0.01,
+      );
+      if (!alreadyMeasured) {
+        out['Inspected candidate'] = [
+          {
+            species: inspectedCandidate.label.split(' ').slice(0, 2).join(' '),
+            wavelength_nm: inspectedCandidate.wavelength_nm,
+            intensity: null,
+          },
+        ];
+      }
+    }
     return out;
-  }, [activeStudy, selectedSample]);
+  }, [activeStudy, selectedSample, inspectedCandidate]);
+
+  const totalPickedCount = useMemo(() => {
+    if (!activeStudy) return 0;
+    const unique = new Set<string>();
+    for (const lineMap of Object.values(activeStudy.lines)) {
+      for (const lbl of Object.keys(lineMap)) unique.add(lbl);
+    }
+    return unique.size;
+  }, [activeStudy]);
 
   if (!dataset) {
     return (
-      <div className="page">
+      <div className="page page-narrow">
         <div className="card">
           <h1>Study</h1>
           <p className="muted">No LIBS dataset is loaded yet.</p>
@@ -183,7 +241,6 @@ export function StudyPage({
     if (!dataset) return;
     setError(null);
 
-    // Pick label source: loaded manifest, Inspect draft rows, or optional inline pattern.
     let manifest_rows: ManifestRow[] | null = null;
     let pattern: string | null = null;
     let temperatures: number[] | null = null;
@@ -211,7 +268,6 @@ export function StudyPage({
       }
     }
 
-    // Filter marked lines to elements present in draft rows if using draft rows
     let linesToUse = useMarkedLines && hasMarkedLines ? markedLines : null;
     if (linesToUse && manifest_rows) {
       const studyEls = new Set(
@@ -224,12 +280,20 @@ export function StudyPage({
       linesToUse = Object.keys(filtered).length > 0 ? filtered : null;
     }
 
+    const extraInterferents = interferentsText
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     try {
       const submitted = await submitStudy({
         dataset_id: dataset.dataset_id,
         recipe: {
           ...recipe,
           ref: refTemp,
+          n_lines: nLines,
+          min_prominence: minProminence,
+          interferents: extraInterferents.length > 0 ? extraInterferents : null,
           scatter,
           lines: linesToUse,
         },
@@ -303,6 +367,30 @@ export function StudyPage({
     }
   }
 
+  function handleInspectCandidateLine(
+    elementOrSample: string,
+    line: { label: string; wavelength_nm: number },
+  ) {
+    if (!activeStudy) return;
+    // Prefer a sample matching that element (or exact sample name) when jumping to Figures.
+    const matchingSample =
+      activeStudy.samples.find((s) => s === elementOrSample) ??
+      activeStudy.samples.find((s) =>
+        Object.keys(activeStudy.lines[s] ?? {}).some((lbl) => lbl.startsWith(`${elementOrSample} `)),
+      ) ??
+      activeStudy.samples.find((s) =>
+        s.toLowerCase().includes(elementOrSample.toLowerCase()),
+      );
+
+    if (matchingSample) {
+      setSelectedSample(matchingSample);
+    }
+    setInspectedCandidate(line);
+    setStudyWlMin(Math.max(0, Number((line.wavelength_nm - 5).toFixed(2))));
+    setStudyWlMax(Number((line.wavelength_nm + 5).toFixed(2)));
+    setTab('figures');
+  }
+
   const progressPct =
     runningJob && runningJob.total > 0
       ? Math.round((runningJob.done / runningJob.total) * 100)
@@ -321,42 +409,79 @@ export function StudyPage({
       : fullStudyRange;
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Study</h1>
-        <p className="muted">
-          Applies the recipe from Inspect across all samples and temperatures in{' '}
-          <code>{dataset.source ?? dataset.dataset_id.slice(0, 8)}</code>.
-        </p>
-      </header>
-
-      {/* Recipe & run configuration */}
-      <section className="card">
-        <div className="section-header">
-          <div>
-            <h2>Recipe</h2>
-            <p className="muted">
-              Baseline: <strong>{recipe.baseline ?? 'snip'}</strong> (
-              {Object.entries(recipe.baseline_params ?? {})
-                .map(([k, v]) => `${k} = ${v}`)
-                .join(', ')}
-              )
-            </p>
-          </div>
+    <div className="workspace-grid">
+      {/* Left sidebar: Study Recipe & Run Controls */}
+      <aside className="workspace-sidebar card">
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">Study Recipe</h3>
+          <p className="muted">
+            Dataset: <code>{dataset.label || dataset.source || dataset.dataset_id.slice(0, 8)}</code>
+          </p>
+          <p className="muted">
+            Baseline: <strong>{recipe.baseline ?? 'snip'}</strong> (
+            {Object.entries(recipe.baseline_params ?? {})
+              .map(([k, v]) => `${k}=${v}`)
+              .join(', ')}
+            )
+          </p>
           <button type="button" className="btn-secondary" onClick={onNavigateToInspect}>
-            Edit on Inspect
+            Edit baseline on Inspect
           </button>
         </div>
 
-        <div className="controls-row">
-          <div className="field field-compact">
-            <label htmlFor="study-ref">Reference temperature (°C)</label>
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">Line Selection &amp; Reference</h3>
+          <div className="sidebar-grid-2">
+            <div className="field">
+              <label htmlFor="study-ref">Ref temp (°C)</label>
+              <input
+                id="study-ref"
+                type="number"
+                step={10}
+                value={refTemp}
+                onChange={(e) => setRefTemp(Number(e.target.value))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="study-nlines">Lines / element</label>
+              <input
+                id="study-nlines"
+                type="number"
+                min={1}
+                max={20}
+                step={1}
+                disabled={useMarkedLines && hasMarkedLines}
+                value={nLines}
+                onChange={(e) => setNLines(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="study-prom">
+              Min prominence (× median): <code>{minProminence}</code>
+            </label>
             <input
-              id="study-ref"
-              type="number"
-              step={10}
-              value={refTemp}
-              onChange={(e) => setRefTemp(Number(e.target.value))}
+              id="study-prom"
+              type="range"
+              min={0.05}
+              max={3.0}
+              step={0.05}
+              disabled={useMarkedLines && hasMarkedLines}
+              value={minProminence}
+              onChange={(e) => setMinProminence(Number(e.target.value))}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="study-interf">Extra interferents (optional)</label>
+            <input
+              id="study-interf"
+              type="text"
+              disabled={useMarkedLines && hasMarkedLines}
+              value={interferentsText}
+              onChange={(e) => setInterferentsText(e.target.value)}
+              placeholder="e.g. Fe, Ca (other study elements auto-checked)"
             />
           </div>
 
@@ -367,12 +492,12 @@ export function StudyPage({
               disabled={!hasMarkedLines}
               onChange={(e) => setUseMarkedLines(e.target.checked)}
             />
-            Measure lines marked on Inspect
+            Use lines marked on Inspect
             {hasMarkedLines && (
               <span className="muted">
                 (
                 {Object.entries(markedLines!)
-                  .map(([el, w]) => `${el}: ${Array.isArray(w) ? w.length : Object.keys(w).length}`)
+                  .map(([el, w]) => `${el}:${Array.isArray(w) ? w.length : Object.keys(w).length}`)
                   .join(', ')}
                 )
               </span>
@@ -389,39 +514,39 @@ export function StudyPage({
           </label>
         </div>
 
-        {/* Label source status */}
-        {dataset.has_manifest ? (
-          <p className="muted">Labels come from the manifest loaded on the Load page.</p>
-        ) : draftReady ? (
-          <p className="muted">Using the file labels set in the Inspect draft manifest editor.</p>
-        ) : (
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="study-pattern">
-                File-name pattern (or label files on Inspect first)
-              </label>
-              <input
-                id="study-pattern"
-                type="text"
-                value={patternFallback}
-                onChange={(e) => setPatternFallback(e.target.value)}
-                placeholder="{element}/{sample}/*{temperature}*"
-              />
-            </div>
-            <div className="field field-compact">
-              <label htmlFor="study-temps">Temperatures (optional)</label>
-              <input
-                id="study-temps"
-                type="text"
-                value={tempsFallback}
-                onChange={(e) => setTempsFallback(e.target.value)}
-                placeholder="300, 350, 400"
-              />
-            </div>
-          </div>
-        )}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">File Labels</h3>
+          {dataset.has_manifest ? (
+            <p className="muted">Using manifest loaded on the Load page.</p>
+          ) : draftReady ? (
+            <p className="muted">Using file labels from the Inspect draft manifest.</p>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="study-pattern">File-name pattern</label>
+                <input
+                  id="study-pattern"
+                  type="text"
+                  value={patternFallback}
+                  onChange={(e) => setPatternFallback(e.target.value)}
+                  placeholder="{element}/{sample}/*{temperature}*"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="study-temps">Temperatures (optional)</label>
+                <input
+                  id="study-temps"
+                  type="text"
+                  value={tempsFallback}
+                  onChange={(e) => setTempsFallback(e.target.value)}
+                  placeholder="300, 350, 400"
+                />
+              </div>
+            </>
+          )}
+        </div>
 
-        <div className="form-actions">
+        <div className="sidebar-section">
           <button
             type="button"
             className="btn-primary"
@@ -432,224 +557,293 @@ export function StudyPage({
           </button>
 
           {runningJob && (
-            <button type="button" className="btn-secondary" onClick={() => void handleCancel()}>
-              Cancel
-            </button>
+            <>
+              <button type="button" className="btn-secondary" onClick={() => void handleCancel()}>
+                Cancel
+              </button>
+              <div className="progress-box">
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+                </div>
+                <p className="muted">
+                  {runningJob.message || runningJob.state} ({runningJob.done}/{runningJob.total})
+                </p>
+              </div>
+            </>
+          )}
+
+          {error && (
+            <div className="alert alert-error" role="alert">
+              {error}
+            </div>
           )}
         </div>
+      </aside>
 
-        {runningJob && (
-          <div className="progress-box">
-            <div className="progress-track">
-              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-            </div>
+      {/* Right full-width results canvas */}
+      <div className="workspace-main">
+        {!activeStudy ? (
+          <section className="card">
+            <h2>Ready to run a study</h2>
             <p className="muted">
-              {runningJob.message || runningJob.state} ({runningJob.done}/{runningJob.total})
+              Confirm your baseline, reference temperature, and line-selection thresholds in the
+              left sidebar, then click <strong>Run study</strong>. You will see ratio trends,
+              multi-temperature spectrum overlays, and a transparent breakdown of every chosen and
+              rejected NIST line.
             </p>
-          </div>
-        )}
-
-        {error && (
-          <div className="alert alert-error" role="alert">
-            {error}
-          </div>
-        )}
-      </section>
-
-      {/* Study results */}
-      {activeStudy && (
-        <section className="card">
-          <div className="section-header">
-            <div>
-              <h2>Study results</h2>
-              <p className="muted">
-                {activeStudy.samples.length} sample(s) · ID{' '}
-                <code>{activeStudy.study_id.slice(0, 8)}</code>
-              </p>
-            </div>
-            <div className="button-group">
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={exporting}
-                onClick={() => void handleExportZip()}
-              >
-                {exporting ? 'Preparing zip...' : 'Download results (.zip)'}
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => void handleUnloadStudy()}
-              >
-                Unload
-              </button>
-            </div>
-          </div>
-
-          {Object.keys(activeStudy.skipped_lines).length > 0 && (
-            <div className="alert alert-warn">
-              <strong>Some marked lines had no clear peak at the reference temperature:</strong>
-              <ul>
-                {Object.entries(activeStudy.skipped_lines).map(([s, labels]) => (
-                  <li key={s}>
-                    <strong>{s}</strong>: {labels.join(', ')}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {activeStudy.notes.length > 0 && (
-            <div className="notes-box">
-              {activeStudy.notes.map((n, i) => (
-                <p key={i} className="muted">
-                  • {n}
+          </section>
+        ) : (
+          <section className="card">
+            <div className="section-header">
+              <div>
+                <h2>Study results</h2>
+                <p className="muted">
+                  {activeStudy.samples.length} sample(s) · {totalPickedCount} measured line(s) · ID{' '}
+                  <code>{activeStudy.study_id.slice(0, 8)}</code>
                 </p>
+              </div>
+              <div className="button-group">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={exporting}
+                  onClick={() => void handleExportZip()}
+                >
+                  {exporting ? 'Preparing zip...' : 'Download results (.zip)'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => void handleUnloadStudy()}
+                >
+                  Unload
+                </button>
+              </div>
+            </div>
+
+            {Object.keys(activeStudy.skipped_lines).length > 0 && (
+              <div className="alert alert-warn">
+                <strong>Some marked lines had no clear peak at the reference temperature:</strong>
+                <ul>
+                  {Object.entries(activeStudy.skipped_lines).map(([s, labels]) => (
+                    <li key={s}>
+                      <strong>{s}</strong>: {labels.join(', ')}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {activeStudy.notes.length > 0 && (
+              <div className="notes-box">
+                {activeStudy.notes.map((n, i) => (
+                  <p key={i} className="muted">
+                    • {n}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <div className="segmented" role="tablist">
+              {(
+                [
+                  ['figures', 'Figures'],
+                  ['lines', `Line selection (${totalPickedCount})`],
+                  ['r_rel', 'R_rel'],
+                  ['r_direct', 'R_direct'],
+                  ['areas', 'Areas'],
+                  ['scatter', 'Scatter'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={`seg-btn ${tab === id ? 'seg-btn-active' : ''}`}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
               ))}
             </div>
-          )}
 
-          <div className="segmented" role="tablist">
-            {(
-              [
-                ['figures', 'Figures'],
-                ['r_rel', 'R_rel'],
-                ['r_direct', 'R_direct'],
-                ['areas', 'Areas'],
-                ['scatter', 'Scatter'],
-                ['lines', 'Lines used'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={`seg-btn ${tab === id ? 'seg-btn-active' : ''}`}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'figures' && (
-            <div className="page">
-              <div className="controls-row">
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={logY}
-                    onChange={(e) => setLogY(e.target.checked)}
-                  />
-                  Log scale
-                </label>
-              </div>
-
-              <RatioPlot study={activeStudy} logY={logY} />
-
-              <h3>One spectrum (baseline & measured lines)</h3>
-              <div className="controls-row">
-                <div className="field field-compact">
-                  <label htmlFor="study-sample">Sample</label>
-                  <select
-                    id="study-sample"
-                    className="select-input"
-                    value={selectedSample}
-                    onChange={(e) => setSelectedSample(e.target.value)}
-                  >
-                    {activeStudy.samples.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+            {tab === 'figures' && (
+              <div className="page">
+                <div className="plot-header-bar">
+                  <h3 style={{ margin: 0 }}>Intensity ratios vs. temperature</h3>
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={logY}
+                      onChange={(e) => setLogY(e.target.checked)}
+                    />
+                    Log scale
+                  </label>
                 </div>
 
-                <div className="field field-compact">
-                  <label htmlFor="study-temp">Temperature</label>
-                  <select
-                    id="study-temp"
-                    className="select-input"
-                    value={selectedTemp ?? ''}
-                    onChange={(e) => setSelectedTemp(Number(e.target.value))}
-                  >
-                    {(activeStudy.temperatures[selectedSample] ?? []).map((t) => (
-                      <option key={t} value={t}>
-                        {t} °C
-                      </option>
-                    ))}
-                  </select>
+                <RatioPlot study={activeStudy} logY={logY} />
+
+                <div className="plot-header-bar">
+                  <h3 style={{ margin: 0 }}>
+                    Sample spectrum (baseline &amp; measured lines)
+                    {inspectedCandidate && (
+                      <span className="muted" style={{ fontWeight: 400, marginLeft: '0.6rem' }}>
+                        — inspecting {inspectedCandidate.label} (
+                        {inspectedCandidate.wavelength_nm.toFixed(2)} nm)
+                      </span>
+                    )}
+                  </h3>
+                  {inspectedCandidate && (
+                    <button
+                      type="button"
+                      className="btn-secondary btn-xs"
+                      onClick={() => {
+                        setInspectedCandidate(null);
+                        if (fullStudyRange) {
+                          setStudyWlMin(fullStudyRange[0]);
+                          setStudyWlMax(fullStudyRange[1]);
+                        }
+                      }}
+                    >
+                      Clear peak zoom
+                    </button>
+                  )}
                 </div>
 
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={showStudyBaseline}
-                    onChange={(e) => setShowStudyBaseline(e.target.checked)}
-                  />
-                  Show study baseline
-                </label>
+                <div className="controls-row">
+                  <div className="field field-compact">
+                    <label htmlFor="study-sample">Sample</label>
+                    <select
+                      id="study-sample"
+                      className="select-input"
+                      value={selectedSample}
+                      onChange={(e) => setSelectedSample(e.target.value)}
+                    >
+                      {activeStudy.samples.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                {fullStudyRange && (
-                  <>
-                    <div className="field field-compact">
-                      <label htmlFor="study-wl-min">Wavelength min (nm)</label>
-                      <input
-                        id="study-wl-min"
-                        type="number"
-                        step={1}
-                        value={studyWlMin ?? fullStudyRange[0]}
-                        onChange={(e) => setStudyWlMin(Number(e.target.value))}
-                      />
+                  <div className="field field-compact">
+                    <label htmlFor="study-temp">Temperature</label>
+                    <select
+                      id="study-temp"
+                      className="select-input"
+                      value={selectedTempKey}
+                      onChange={(e) => setSelectedTempKey(e.target.value)}
+                    >
+                      <option value="all">All temperatures (overlay)</option>
+                      {(activeStudy.temperatures[selectedSample] ?? []).map((t) => (
+                        <option key={t} value={String(t)}>
+                          {t} °C
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={showStudyBaseline}
+                      onChange={(e) => setShowStudyBaseline(e.target.checked)}
+                    />
+                    Show baseline
+                  </label>
+
+                  {showStudyBaseline && (
+                    <div className="segmented">
+                      <button
+                        type="button"
+                        className={`seg-btn ${studyBaselineMode === 'split' ? 'seg-btn-active' : ''}`}
+                        onClick={() => setStudyBaselineMode('split')}
+                      >
+                        Raw + Corrected
+                      </button>
+                      <button
+                        type="button"
+                        className={`seg-btn ${studyBaselineMode === 'corrected' ? 'seg-btn-active' : ''}`}
+                        onClick={() => setStudyBaselineMode('corrected')}
+                      >
+                        Corrected only
+                      </button>
                     </div>
-                    <div className="field field-compact">
-                      <label htmlFor="study-wl-max">Wavelength max (nm)</label>
-                      <input
-                        id="study-wl-max"
-                        type="number"
-                        step={1}
-                        value={studyWlMax ?? fullStudyRange[1]}
-                        onChange={(e) => setStudyWlMax(Number(e.target.value))}
-                      />
-                    </div>
-                  </>
-                )}
+                  )}
+
+                  {fullStudyRange && (
+                    <>
+                      <div className="field field-compact">
+                        <label htmlFor="study-wl-min">λ min (nm)</label>
+                        <input
+                          id="study-wl-min"
+                          type="number"
+                          step={1}
+                          value={studyWlMin ?? fullStudyRange[0]}
+                          onChange={(e) => setStudyWlMin(Number(e.target.value))}
+                        />
+                      </div>
+                      <div className="field field-compact">
+                        <label htmlFor="study-wl-max">λ max (nm)</label>
+                        <input
+                          id="study-wl-max"
+                          type="number"
+                          step={1}
+                          value={studyWlMax ?? fullStudyRange[1]}
+                          onChange={(e) => setStudyWlMax(Number(e.target.value))}
+                        />
+                      </div>
+                      <div className="field-action">
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => {
+                            setInspectedCandidate(null);
+                            setStudyWlMin(fullStudyRange[0]);
+                            setStudyWlMax(fullStudyRange[1]);
+                          }}
+                        >
+                          Reset range
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <SpectrumPlot
+                  spectrumFrame={rawFrame}
+                  baselineFrame={baseFrame}
+                  showBaseline={showStudyBaseline}
+                  baselineMode={studyBaselineMode}
+                  logScale={logY}
+                  wlBounds={studyWlBounds}
+                  markedLines={measuredLineMarkers}
+                  uirevision={`${activeStudy.study_id}|${selectedSample}|${selectedTempKey}|${studyWlBounds?.[0]?.toFixed(1) ?? ''}-${studyWlBounds?.[1]?.toFixed(1) ?? ''}`}
+                />
               </div>
+            )}
 
-              <SpectrumPlot
-                spectrumFrame={rawFrame}
-                baselineFrame={baseFrame}
-                showBaseline={showStudyBaseline}
-                logScale={logY}
-                wlBounds={studyWlBounds}
-                markedLines={measuredLineMarkers}
-                uirevision={`${activeStudy.study_id}|${selectedSample}|${selectedTemp}|${studyWlBounds?.[0]?.toFixed(1) ?? ''}-${studyWlBounds?.[1]?.toFixed(1) ?? ''}`}
+            {tab === 'lines' && (
+              <LineSelectionPanel
+                study={activeStudy}
+                onInspectLine={handleInspectCandidateLine}
               />
-            </div>
-          )}
+            )}
 
-          {tab === 'r_rel' && <DataTable table={activeStudy.tables.r_rel} />}
-          {tab === 'r_direct' && <DataTable table={activeStudy.tables.r_direct} />}
-          {tab === 'areas' && <DataTable table={activeStudy.tables.areas} />}
-          {tab === 'scatter' && (
-            <DataTable
-              table={activeStudy.tables.scatter}
-              emptyMessage="Scatter was disabled or no multi-location / single-shot data was present."
-            />
-          )}
-          {tab === 'lines' && (
-            <div className="page">
-              {Object.entries(activeStudy.line_tables).map(([el, tbl]) => (
-                <div key={el} className="page">
-                  <h3>{el}</h3>
-                  <DataTable table={tbl} />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+            {tab === 'r_rel' && <DataTable table={activeStudy.tables.r_rel} />}
+            {tab === 'r_direct' && <DataTable table={activeStudy.tables.r_direct} />}
+            {tab === 'areas' && <DataTable table={activeStudy.tables.areas} />}
+            {tab === 'scatter' && (
+              <DataTable
+                table={activeStudy.tables.scatter}
+                emptyMessage="Scatter was disabled or no multi-location / single-shot data was present."
+              />
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
