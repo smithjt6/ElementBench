@@ -25,20 +25,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = [
-    "streamlit>=1.67",     # persist_state, st.error(title=), selectbox filter_mode: what the UI was built on
-    "plotly>=7.0",         # interactive spectra (UI only; the library returns matplotlib figures)
-]
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+desktop = ["libs_viewer[api]", "pywebview>=5.0"]
 mcp = ["mcp>=1.0"]
 dev = [
     "pytest>=7",
-    "plotly>=7.0",         # tests/test_ui_figures.py builds the Study page's figures
     "httpx2>=2.0",         # Starlette TestClient backend (httpx is deprecated in Starlette 1.10+)
     "py-spy>=0.3",         # sampling profiler for scripts/profile_pipeline.py
 ]
-all = ["libs_viewer[ui,api,desktop,mcp,dev]"]
-api = ["fastapi>=0.115", "uvicorn>=0.30"]
-desktop = ["libs_viewer[api]", "pywebview>=5.0"]
+all = ["libs_viewer[api,desktop,mcp,dev]"]
 
 [project.urls]
 Homepage = "https://github.com/smithjt6/LIBS_Viewer"

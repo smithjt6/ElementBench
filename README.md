@@ -344,7 +344,7 @@ One installable package. Nothing in `core`, `nist`, or the analysis modules of `
 <summary>Show the directory tree</summary>
 
 ```
-pyproject.toml          package metadata, extras [api] [desktop] [dev] [ui] [mcp] [all], `libs-viewer` CLI
+pyproject.toml          package metadata, extras [api] [desktop] [dev] [mcp] [all], `libs-viewer` CLI
 src/libs_viewer/
   core/                 shared by LIBS, ICP-MS, ...
     paths.py            per-user data folder (NIST database + page cache)
@@ -372,9 +372,8 @@ src/libs_viewer/
   mcp/                  (planned) MCP server over core/tools.py (tiers 0-2 only)
   cli.py                `libs-viewer analyze | app | paths | nist build | nist status`
 frontend/               Vite + React + TypeScript + Plotly.js (scattergl) desktop UI source
-packaging/              PyInstaller entrypoint (`desktop_entry.py`) & spec (`libs_viewer.spec`)
+packaging/              PyInstaller entrypoint (`desktop_entry.py`), spec (`libs_viewer.spec`), Inno Setup (`installer.iss`)
 scripts/                build_frontend.py, build_exe.py, dev_api.py, export_openapi.py, profile_pipeline.py
-src/ui/                 legacy Streamlit prototype (`streamlit run src/ui/app.py`, retiring in Chunk 3.5)
 docs/plan/              architecture plans and work-chunk roadmap (API, TypeScript UI, NIST ASD, MCP, ICP-MS)
 tests/                  pytest; synthetic .tdms files, real NIST pages in tests/fixtures/nist, API & app tests
 examples/               notebooks: quick_study, loading_data, end_to_end_temp_study (data/ is not in git);
@@ -393,7 +392,6 @@ Install from a clone in editable mode with the extras you need:
 | `pip install -e ".[api]"` | Local FastAPI server (`libs_viewer.api`) |
 | `pip install -e ".[desktop]"` | Native desktop window (`libs-viewer app`); includes `api` |
 | `pip install -e ".[dev]"` | pytest, httpx2, py-spy |
-| `pip install -e ".[ui]"` | Legacy Streamlit UI (`streamlit run src/ui/app.py`), to be retired |
 | `pip install -e ".[mcp]"` | Dependencies for the planned MCP server |
 | `pip install -e ".[all]"` | Everything above |
 

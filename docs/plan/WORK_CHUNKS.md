@@ -130,15 +130,17 @@ mapped to the 5 overarching phases.
     DLL precedence and Tcl braced font quoting).
   - *Done when*: `libs-viewer app` and the frozen `LIBS_Viewer.exe` both launch cleanly end-to-end.
 
-- [ ] **Chunk 3.5 — UI/UX Polish Pass, Windows Installer (`Setup.exe`), GitHub Actions CI & Retire Streamlit**
-  - Complete the **Discovered UI Bugs & Polish Backlog** below (maximized launch + 1440p scaling,
-    full-width plots, Plotly double-click reset, visual/layout polish, line-selection transparency).
-  - Build a clickable **Windows Installer (`LIBS_Viewer-Setup.exe`)** using Inno Setup so end users
-    download one installer from GitHub Releases and choose install folder, Desktop/Start Menu
-    shortcuts, and optional components (per-user install, no admin privileges required).
-  - Add a Windows GitHub Actions workflow building both the portable `.zip` and `LIBS_Viewer-Setup.exe`
-    artifacts (verifying `freeze_support()`, WebView2, and `%LOCALAPPDATA%` NIST DB paths).
-  - After lab smoke test confirms full parity, retire `src/ui/`.
+- [x] **Chunk 3.5 — UI/UX Polish Pass, Windows Installer (`Setup.exe`), GitHub Actions CI & Retire Streamlit**
+  - Completed the Chunk 3.5 UI/UX polish items (maximized launch + `shadow=False` topbar fix,
+    viewport-filling 1440p plots, Plotly double-click autoscale fix, Inspect & Study 2-column
+    desktop workspaces, `Raw + Corrected` / `Corrected only` view with NIST markers on both,
+    All-temperatures overlay, `LineSelectionPanel` with click-to-zoom, square Periodic Table,
+    first-launch NIST Setup modal, and Settings refresh/re-attach polish).
+  - Built clickable **Windows Installer (`LIBS_Viewer-<ver>-Setup.exe`)** via Inno Setup 6
+    (`packaging/installer.iss` with custom dark banners, optional NIST DB folder page, clean
+    `_internal` upgrades, upgrade detection, and safe optional NIST cleanup on uninstall) plus
+    `.github/workflows/desktop-windows.yml`.
+  - Retired legacy Streamlit prototype (`src/ui/`, `tests/test_ui_*.py`, and `[ui]` extra).
   - *Done when*: A fresh Windows machine without conda/Node can download `LIBS_Viewer-Setup.exe` from
     GitHub, install with their chosen options, launch maximized, and run a complete LIBS study.
 
