@@ -173,21 +173,20 @@ mapped to the 5 overarching phases.
   - *Done when*: All chunks render in the UI Help drawer, pass a doc-index test, and `examples/`
     are updated and verified.
 
-- [ ] **Chunk 4.1b — LIBS math compendium & dedicated Docs tab**
-  - Add a Markdown reference for the math behind the analysis (e.g. per-shot scaling, SNIP / airPLS /
-    AsLS baselines, line and total areas, `R_direct` / `R_rel`, scatter), listed in `TOPICS` in
-    `core/docs.py` like the other guides. An ICP-MS compendium follows once ICP-MS analysis lands.
-  - Typeset equations in the UI (`remark-math` + `rehype-katex`, bundled so it works offline).
-  - Add a dedicated full-width **Docs** tab (separate sections for LIBS and ICP-MS) covering the
-    math, physical concepts, API reference, and embedded code examples (while keeping `examples/`
-    notebooks in the repo as well), reusing `DocViewer`.
+- [x] **Chunk 4.1b — LIBS math compendium & dedicated Docs tab**
+  - Added structured lab literature-review stub `src/libs_viewer/docs/libs/math_compendium.md`
+    (verified core equations matching `libs_viewer.libs` + `Literature review / TODO` prompts for
+    lab members to expand derivations and primary citations).
+  - Bundled offline KaTeX math typesetting (`remark-math` + `rehype-katex` + `katex`) in `DocViewer`.
+  - Added dedicated full-width **Docs** tab (`DocsPage.tsx`) grouping **LIBS** and
+    **ICP-MS (Planned)** guides alongside the contextual slide-over **Help** drawer.
   - *Done when*: The compendium matches the code and its equations render cleanly in both the Help
     drawer and the full-width Docs tab.
 
-- [ ] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
-  - Add `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
+- [x] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
+  - Added `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
     isotope tables, internal standard & drift correction plan).
-  - Add `src/libs_viewer/icpms/__init__.py` stub and reserve `/api/icpms` namespace cleanly.
+  - Added `src/libs_viewer/icpms/__init__.py` stub and reserved `/api/icpms` (`GET /api/icpms/status`).
   - *Done when*: Both docs and package layout reflect the LIBS + ICP-MS structure with clear
     boundaries.
 

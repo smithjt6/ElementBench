@@ -655,6 +655,40 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "ICPMSStatusResponse": {
+        "properties": {
+          "doc_topic": {
+            "title": "Doc Topic",
+            "type": "string"
+          },
+          "implemented": {
+            "default": false,
+            "title": "Implemented",
+            "type": "boolean"
+          },
+          "instrument": {
+            "const": "icpms",
+            "default": "icpms",
+            "title": "Instrument",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "target_instrument": {
+            "title": "Target Instrument",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_instrument",
+          "doc_topic",
+          "message"
+        ],
+        "title": "ICPMSStatusResponse",
+        "type": "object"
+      },
       "JobListResponse": {
         "properties": {
           "jobs": {
@@ -2258,6 +2292,33 @@
         "summary": "List Tools",
         "tags": [
           "core"
+        ]
+      }
+    },
+    "/api/icpms/status": {
+      "get": {
+        "description": "Status of the reserved ICP-MS instrument namespace.",
+        "operationId": "icpms_status_api_icpms_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ICPMSStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "summary": "Icpms Status",
+        "tags": [
+          "icpms"
         ]
       }
     },

@@ -151,6 +151,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/icpms/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Icpms Status
+         * @description Status of the reserved ICP-MS instrument namespace.
+         */
+        get: operations["icpms_status_api_icpms_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libs/baselines": {
         parameters: {
             query?: never;
@@ -708,6 +728,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ICPMSStatusResponse */
+        ICPMSStatusResponse: {
+            /** Doc Topic */
+            doc_topic: string;
+            /**
+             * Implemented
+             * @default false
+             */
+            implemented: boolean;
+            /**
+             * Instrument
+             * @default icpms
+             * @constant
+             */
+            instrument: "icpms";
+            /** Message */
+            message: string;
+            /** Target Instrument */
+            target_instrument: string;
         };
         /** JobListResponse */
         JobListResponse: {
@@ -1341,6 +1381,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    icpms_status_api_icpms_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ICPMSStatusResponse"];
                 };
             };
         };

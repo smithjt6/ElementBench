@@ -17,6 +17,7 @@ import {
   type StudyResponse,
 } from './api/client';
 import { NistSetupModal } from './components/NistSetupModal';
+import { DocsPage } from './pages/DocsPage';
 import { InspectPage } from './pages/InspectPage';
 import { LoadPage } from './pages/LoadPage';
 import { NistTablesPage } from './pages/NistTablesPage';
@@ -24,7 +25,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { StudyPage } from './pages/StudyPage';
 import { HelpDrawer } from './components/HelpDrawer';
 
-type Tab = 'load' | 'inspect' | 'study' | 'nist' | 'settings';
+type Tab = 'load' | 'inspect' | 'study' | 'nist' | 'docs' | 'settings';
 
 const DEFAULT_RECIPE: LIBSRecipe = {
   schema_version: 1,
@@ -45,6 +46,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'inspect', label: 'Inspect' },
   { id: 'study', label: 'Study' },
   { id: 'nist', label: 'NIST Tables' },
+  { id: 'docs', label: 'Docs' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -53,6 +55,7 @@ const HELP_TOPICS: Record<Tab, string> = {
   inspect: 'libs/spectra_and_saturation',
   study: 'libs/study_recipes_and_provenance',
   nist: 'libs/nist_handbook_and_asd',
+  docs: 'libs/math_compendium',
   settings: 'libs/nist_handbook_and_asd', // Reusing this until settings has its own guide
 };
 
@@ -197,6 +200,7 @@ export function App() {
         {activeTab === 'nist' && (
           <NistTablesPage onNavigateToSettings={() => setActiveTab('settings')} />
         )}
+        {activeTab === 'docs' && <DocsPage />}
         {activeTab === 'settings' && (
           <SettingsPage coreStatus={status} onRefreshStatus={() => void refreshStatus()} />
         )}

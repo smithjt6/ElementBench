@@ -21,6 +21,7 @@ from ..nist.query import NISTDatabaseMissing
 from ..tools import build_tool_registry
 from .cache import BaselineCache
 from .routes import core as core_routes
+from .routes import icpms as icpms_routes
 from .routes import libs as libs_routes
 from .routes import nist as nist_routes
 from .security import StrictHostMiddleware, generate_session_token, loopback_hosts, require_session_token
@@ -132,6 +133,7 @@ def create_app(
     api.include_router(core_routes.router)
     api.include_router(nist_routes.router)
     api.include_router(libs_routes.router)
+    api.include_router(icpms_routes.router)
     app.include_router(api)
 
     # Optional bundled frontend (Chunk 3.4 desktop app): serve built Vite assets from the same

@@ -35,6 +35,8 @@ TOPICS = (
     'libs/baselines_and_metrics',
     'libs/nist_handbook_and_asd',
     'libs/study_recipes_and_provenance',
+    'libs/math_compendium',
+    'icpms/overview_roadmap',
 )
 
 

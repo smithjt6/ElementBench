@@ -1,39 +1,51 @@
 /**
- * A component for viewing documentation in a sidebar.
+ * Markdown documentation viewer shared by both the slide-over `HelpDrawer`
+ * (`layout="drawer"`) and the dedicated full-width `DocsPage` (`layout="page"`).
+ *
+ * Renders GitHub Flavored Markdown (tables, task lists) and offline KaTeX math
+ * (`remark-math` + `rehype-katex`), and intercepts relative `.md` links so users can
+ * navigate seamlessly between LIBS and ICP-MS guides without leaving the app.
  */
 
-
-import { useEffect, useRef, useState } from 'react';
-import { getDoc, listDocs, type DocListResponse } from '../api/client';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import 'katex/dist/katex.min.css';
+import { getDoc, listDocs, type DocListResponse } from '../api/client';
+
+const SECTION_LABELS: Record<string, string> = {
+  libs: 'LIBS',
+  icpms: 'ICP-MS (Planned)',
+};
 
 interface DocViewerProps {
-  initialTopic: string;
+  initialTopic?: string;
+  layout?: 'drawer' | 'page';
 }
 
-export function DocViewer({ initialTopic }: DocViewerProps) {
+export function DocViewer({ initialTopic, layout = 'drawer' }: DocViewerProps) {
   const [docs, setDocs] = useState<DocListResponse['docs']>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(initialTopic);
+  const [selectedId, setSelectedId] = useState<string | null>(initialTopic ?? null);
   const [markdown, setMarkdown] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   // Sync when the parent changes the contextual topic (e.g. switching tabs with Help open).
   useEffect(() => {
-    setSelectedId(initialTopic);
+    if (initialTopic) setSelectedId(initialTopic);
   }, [initialTopic]);
 
-  // Load the list once, then select the first guide if none was given.
+  // Load the index once, then select the first guide if none was given.
   useEffect(() => {
     let cancelled = false;
     void listDocs()
       .then((r) => {
         if (cancelled) return;
         setDocs(r.docs);
-        if (!selectedId && r.docs.length > 0) {
-          setSelectedId(r.docs[0]?.id ?? null);
-        }
+        setSelectedId((prev) => prev ?? r.docs[0]?.id ?? null);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -43,10 +55,11 @@ export function DocViewer({ initialTopic }: DocViewerProps) {
     };
   }, []);
 
-    // Load the selected guide whenever selectedId changes.
+  // Load the selected guide whenever selectedId changes.
   useEffect(() => {
     if (!selectedId) return;
     setError(null);
+    setLoading(true);
     let cancelled = false;
     void getDoc(selectedId)
       .then((r) => {
@@ -55,6 +68,9 @@ export function DocViewer({ initialTopic }: DocViewerProps) {
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -66,36 +82,38 @@ export function DocViewer({ initialTopic }: DocViewerProps) {
     contentRef.current?.scrollTo({ top: 0 });
   }, [markdown]);
 
-  return (
-    <div className="doc-viewer">
+  // Group topics by section while preserving backend reading order.
+  const grouped = useMemo(() => {
+    const order: string[] = [];
+    const map: Record<string, DocListResponse['docs']> = {};
+    for (const d of docs) {
+      if (!map[d.section]) {
+        order.push(d.section);
+        map[d.section] = [];
+      }
+      map[d.section].push(d);
+    }
+    return order.map((section) => ({
+      section,
+      label: SECTION_LABELS[section] ?? section.toUpperCase(),
+      items: map[section],
+    }));
+  }, [docs]);
+
+  const markdownBody = (
+    <div className="doc-content" ref={contentRef}>
       {error && <div className="alert alert-error">{error}</div>}
-
-      {/* 1. The guide buttons */}
-      <div className="chip-row">
-        {docs.map((doc) => (
-          <button
-            key={doc.id}
-            type="button"
-            className={`pill ${doc.id === selectedId ? 'pill-active' : ''}`}
-            onClick={() => setSelectedId(doc.id)}
-          >
-            {doc.title}
-          </button>
-        ))}
-      </div>
-
-      {/* 2. The guide text */}
-      <div className="doc-content" ref={contentRef}>
+      {loading && !markdown ? (
+        <p className="muted">Loading guide...</p>
+      ) : (
         <Markdown
-          remarkPlugins={[remarkGfm]}
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
           components={{
             a: ({ href, children }) => {
-              // In-page anchor link: let normal scrolling handle it.
               if (href && href.startsWith('#')) {
                 return <a href={href}>{children}</a>;
               }
-
-              // Website link: open it outside the app.
               if (!href || /^https?:\/\//.test(href)) {
                 return (
                   <a href={href} target="_blank" rel="noreferrer">
@@ -103,12 +121,9 @@ export function DocViewer({ initialTopic }: DocViewerProps) {
                   </a>
                 );
               }
-
-              // Resolve relative guide links (same section or `../other_section/guide.md`).
               const base = selectedId ? `https://docs.local/${selectedId}.md` : 'https://docs.local/';
               const resolved = new URL(href, base);
               const targetId = resolved.pathname.replace(/^\/+/, '').replace(/\.md$/, '');
-
               return (
                 <a
                   href={href}
@@ -125,7 +140,61 @@ export function DocViewer({ initialTopic }: DocViewerProps) {
         >
           {markdown}
         </Markdown>
+      )}
+    </div>
+  );
+
+  if (layout === 'page') {
+    return (
+      <div className="workspace-grid">
+        <aside className="workspace-sidebar card" aria-label="Documentation topics">
+          {grouped.map((group) => (
+            <div key={group.section} className="sidebar-section">
+              <h3 className="sidebar-title">{group.label}</h3>
+              <div className="doc-nav-list">
+                {group.items.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    className={`doc-nav-item ${doc.id === selectedId ? 'doc-nav-item-active' : ''}`}
+                    onClick={() => setSelectedId(doc.id)}
+                  >
+                    <span className="doc-nav-title">{doc.title}</span>
+                    <span className="doc-nav-summary">{doc.summary}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </aside>
+
+        <article className="workspace-main card doc-article-card">{markdownBody}</article>
       </div>
+    );
+  }
+
+  return (
+    <div className="doc-viewer">
+      <div className="doc-drawer-nav">
+        {grouped.map((group) => (
+          <div key={group.section} className="doc-drawer-group">
+            {grouped.length > 1 && <span className="sidebar-title">{group.label}</span>}
+            <div className="chip-row">
+              {group.items.map((doc) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  className={`pill ${doc.id === selectedId ? 'pill-active' : ''}`}
+                  onClick={() => setSelectedId(doc.id)}
+                >
+                  {doc.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {markdownBody}
     </div>
   );
 }

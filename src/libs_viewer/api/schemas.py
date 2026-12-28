@@ -63,6 +63,17 @@ class DocResponse(DocTopicInfo):
     markdown: str
 
 
+# --------------------------------------------------------------------------- #
+# ICP-MS (/api/icpms/... — reserved placeholder, Chunk 4.2)
+# --------------------------------------------------------------------------- #
+class ICPMSStatusResponse(BaseModel):
+    instrument: Literal['icpms'] = 'icpms'
+    implemented: bool = False
+    target_instrument: str
+    doc_topic: str
+    message: str
+
+
 class JobStatusResponse(BaseModel):
     job_id: str
     kind: str

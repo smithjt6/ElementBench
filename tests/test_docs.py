@@ -83,3 +83,19 @@ def test_api_unknown_or_traversing_topic_is_404(client, topic):
 def test_api_docs_need_the_session_token(client):
     r = client.get('/api/core/docs', headers={SESSION_TOKEN_HEADER: 'wrong'})
     assert r.status_code == 401
+
+
+def test_icpms_placeholder_package_and_reserved_route(client):
+    import libs_viewer.icpms as icpms
+
+    assert icpms.INSTRUMENT == 'icpms'
+    assert icpms.IMPLEMENTED is False
+
+    r = client.get('/api/icpms/status')
+    assert r.status_code == 200
+    body = r.json()
+    assert body['instrument'] == 'icpms'
+    assert body['implemented'] is False
+    assert body['doc_topic'] in TOPICS
+
+    assert client.get('/api/icpms/status', headers={SESSION_TOKEN_HEADER: 'wrong'}).status_code == 401
