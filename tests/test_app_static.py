@@ -11,8 +11,8 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app
-from libs_viewer.core import SessionStore
+from elementbench.api import SESSION_TOKEN_HEADER, create_app
+from elementbench.core import SessionStore
 
 TOKEN = 'desktop-test-token'
 HOST = '127.0.0.1:8765'
@@ -69,7 +69,8 @@ class TestBundledStaticFrontend:
 
     def test_non_app_packages_do_not_import_webview(self):
         code = (
-            "import sys, libs_viewer, libs_viewer.core, libs_viewer.nist, libs_viewer.libs, libs_viewer.api\n"
+            "import sys, elementbench, elementbench.core, elementbench.nist, elementbench.libs, "
+            "elementbench.icpms, elementbench.api\n"
             "assert 'webview' not in sys.modules\n"
         )
         proc = subprocess.run([sys.executable, '-I', '-c', code], capture_output=True, text=True)
@@ -78,28 +79,28 @@ class TestBundledStaticFrontend:
 
 class TestDesktopLauncher:
     def test_find_free_port_returns_valid_ephemeral_port(self):
-        from libs_viewer.app.launcher import find_free_port
+        from elementbench.app.launcher import find_free_port
 
         port = find_free_port()
         assert isinstance(port, int)
         assert 1024 <= port <= 65535
 
     def test_resolve_static_dir_prefers_explicit_override_and_meipass(self, tmp_path, monkeypatch):
-        from libs_viewer.app.launcher import resolve_static_dir
+        from elementbench.app.launcher import resolve_static_dir
 
         custom = tmp_path / 'custom'
         custom.mkdir()
         assert resolve_static_dir(custom) == custom.resolve()
 
         frozen_root = tmp_path / 'meipass'
-        frozen_static = frozen_root / 'libs_viewer' / 'app' / 'static'
+        frozen_static = frozen_root / 'elementbench' / 'app' / 'static'
         frozen_static.mkdir(parents=True)
         (frozen_static / 'index.html').write_text('<html></html>', encoding='utf-8')
         monkeypatch.setattr(sys, '_MEIPASS', str(frozen_root), raising=False)
         assert resolve_static_dir() == frozen_static
 
     def test_resolve_icon_path_finds_bundled_icon(self):
-        from libs_viewer.app.launcher import resolve_icon_path
+        from elementbench.app.launcher import resolve_icon_path
 
         icon = resolve_icon_path()
         assert icon is not None
@@ -108,7 +109,7 @@ class TestDesktopLauncher:
 
     def test_desktop_bridge_token_and_dialogs(self):
         webview = pytest.importorskip('webview')
-        from libs_viewer.app.launcher import LIBS_FILE_TYPES, DesktopBridge
+        from elementbench.app.launcher import LIBS_FILE_TYPES, DesktopBridge
 
         bridge = DesktopBridge('secret-launch-token')
         assert bridge.get_session_token() == 'secret-launch-token'
@@ -139,7 +140,7 @@ class TestDesktopLauncher:
         assert bridge.pick_folder() is None
 
     def test_wait_for_server_succeeds_and_times_out(self):
-        from libs_viewer.app.launcher import _wait_for_server, find_free_port
+        from elementbench.app.launcher import _wait_for_server, find_free_port
 
         expected_token = 'wait-test-token'
 

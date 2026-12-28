@@ -1896,6 +1896,56 @@
         "title": "UnloadResponse",
         "type": "object"
       },
+      "UpdateCheckResponse": {
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version"
+          },
+          "release_notes_url": {
+            "title": "Release Notes Url",
+            "type": "string"
+          },
+          "release_url": {
+            "title": "Release Url",
+            "type": "string"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current_version",
+          "update_available",
+          "release_url",
+          "release_notes_url"
+        ],
+        "title": "UpdateCheckResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1946,8 +1996,8 @@
     }
   },
   "info": {
-    "title": "LIBS Viewer Local API",
-    "version": "0.2.0"
+    "title": "ElementBench Local API",
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2290,6 +2340,33 @@
           }
         ],
         "summary": "List Tools",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/update-check": {
+      "get": {
+        "description": "Check GitHub Releases for a newer ElementBench version (UI-only, fails softly offline).",
+        "operationId": "core_update_check_api_core_update_check_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "summary": "Core Update Check",
         "tags": [
           "core"
         ]

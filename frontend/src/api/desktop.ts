@@ -1,7 +1,7 @@
 /**
  * Desktop bridge between React and Python (`pywebview`, Chunk 3.4).
  *
- * When running inside the native `libs-viewer app` window, `pywebview` injects
+ * When running inside the native `elementbench app` window, `pywebview` injects
  * `window.pywebview.api` exposing the public methods of Python's `DesktopBridge`:
  *   - `get_session_token()`: returns the random per-launch `X-Session-Token`
  *   - `pick_file()`: opens a native OS file picker for `.tdms` / manifests
@@ -32,7 +32,7 @@ export function isDesktopApp(): boolean {
 
 /**
  * Wait until `window.pywebview.api` is ready (if inside pywebview), fetch the per-launch
- * session token from Python, and store it on `window.__LIBS_VIEWER_TOKEN__` before React mounts.
+ * session token from Python, and store it on `window.__ELEMENTBENCH_TOKEN__` before React mounts.
  *
  * In plain browser dev mode (`!isDesktopApp()`), resolves immediately so `VITE_SESSION_TOKEN`
  * from `.env.development` is used as before.
@@ -59,7 +59,7 @@ export async function initDesktopSession(): Promise<void> {
   }
 
   if (window.pywebview?.api) {
-    window.__LIBS_VIEWER_TOKEN__ = await window.pywebview.api.get_session_token();
+    window.__ELEMENTBENCH_TOKEN__ = await window.pywebview.api.get_session_token();
   }
 }
 

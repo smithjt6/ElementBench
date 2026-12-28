@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app
-from libs_viewer.core.docs import DOCS_DIR, TOPICS, list_docs, read_doc
+from elementbench.api import SESSION_TOKEN_HEADER, create_app
+from elementbench.core.docs import DOCS_DIR, TOPICS, list_docs, read_doc
 
 REPO = Path(__file__).resolve().parents[1]
 PROSE = {t: re.sub(r'```.*?```', '', read_doc(t), flags=re.S) for t in TOPICS}
@@ -57,11 +57,11 @@ def test_unknown_topic_raises():
 def test_guides_are_packaged():
     '''Without these the guides work from a clone but are missing from a wheel or the .exe.'''
     config = tomllib.loads((REPO / 'pyproject.toml').read_text(encoding='utf-8'))
-    globs = config['tool']['setuptools']['package-data']['libs_viewer']
+    globs = config['tool']['setuptools']['package-data']['elementbench']
     packaged = {p for g in globs for p in DOCS_DIR.parent.glob(g)}
     assert {DOCS_DIR / f'{t}.md' for t in TOPICS} <= packaged
-    spec = (REPO / 'packaging' / 'libs_viewer.spec').read_text(encoding='utf-8')
-    assert "(str(DOCS_DIR), 'libs_viewer/docs')" in spec
+    spec = (REPO / 'packaging' / 'elementbench.spec').read_text(encoding='utf-8')
+    assert "(str(DOCS_DIR), 'elementbench/docs')" in spec
 
 
 def test_api_index_and_each_guide(client):
@@ -86,7 +86,7 @@ def test_api_docs_need_the_session_token(client):
 
 
 def test_icpms_placeholder_package_and_reserved_route(client):
-    import libs_viewer.icpms as icpms
+    import elementbench.icpms as icpms
 
     assert icpms.INSTRUMENT == 'icpms'
     assert icpms.IMPLEMENTED is False

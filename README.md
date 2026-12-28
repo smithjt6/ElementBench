@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/libs_viewer/app/assets/splash.png" alt="LIBS Viewer: Laser-Induced Breakdown Spectroscopy" width="640" />
+  <img src="src/elementbench/app/assets/splash.png" alt="ElementBench: Laser-Induced Breakdown Spectroscopy" width="640" />
 </p>
 
-<h1 align="center">LIBS Viewer</h1>
+<h1 align="center">ElementBench</h1>
 
 <p align="center">
   Load, process and compare laser-induced breakdown spectroscopy (LIBS) spectra,<br />
@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/smithjt6/LIBS_Viewer/actions/workflows/tests.yml"><img src="https://github.com/smithjt6/LIBS_Viewer/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests" /></a>
+  <a href="https://github.com/smithjt6/ElementBench/actions/workflows/tests.yml"><img src="https://github.com/smithjt6/ElementBench/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" /></a>
 </p>
 
-LIBS Viewer turns a folder of raw **Applied Spectra `.tdms` files** into reproducible numbers and
+ElementBench turns a folder of raw **Applied Spectra `.tdms` files** into reproducible numbers and
 figures: continuum-corrected spectra, line areas, and area ratios across conditions. It is
 available as a Python library, a command-line tool and a desktop app, all running the same
 analysis code.
@@ -52,17 +52,17 @@ guides, an MCP server for LLM clients, and ICP-MS (Agilent 7000) support are pla
 
 ## Installation
 
-Requires Python 3.11 or later. To install the library and the `libs-viewer` command from GitHub:
+Requires Python 3.11 or later. To install the library and the `elementbench` command from GitHub:
 
 ```powershell
-pip install "git+https://github.com/smithjt6/LIBS_Viewer.git@v0.2.0"
+pip install "git+https://github.com/smithjt6/ElementBench.git@v0.2.0"
 ```
 
 Then build the NIST line database once (downloaded from NIST and stored locally):
 
 ```powershell
-libs-viewer nist build
-libs-viewer nist status       # verify database path, size and row counts
+elementbench nist build
+elementbench nist status       # verify database path, size and row counts
 ```
 
 You can also build it from the desktop app's **Settings** page. It is a separate step because
@@ -77,21 +77,21 @@ The desktop app is newer than `v0.2.0` and currently runs from a clone; see
 
 ```powershell
 # Map files to samples with a file-name pattern
-libs-viewer analyze data/end_to_end `
+elementbench analyze data/end_to_end `
     --pattern "{element}/{sample}/*{temperature}*" `
     --temperatures 300 350 400 `
     --elements Ce Gd `
     --out output/run1
 
 # Or with an explicit CSV / XLSX manifest
-libs-viewer analyze data/end_to_end --manifest examples/end_to_end_manifest.csv --out output/run1
+elementbench analyze data/end_to_end --manifest examples/end_to_end_manifest.csv --out output/run1
 ```
 
 ### Python
 
 ```python
-from libs_viewer.libs import LoadLIBSData, run_study
-from libs_viewer.libs.plotting import plot_study
+from elementbench.libs import LoadLIBSData, run_study
+from elementbench.libs.plotting import plot_study
 
 # Inspect a folder: one row of key settings per file
 print(LoadLIBSData("data/end_to_end", recursive=True).overview())
@@ -119,10 +119,10 @@ cd frontend
 npm install
 cd ..
 python scripts/build_frontend.py   # build the frontend and copy it into the package
-libs-viewer app                    # open the app (add --debug for DevTools)
+elementbench app                    # open the app (add --debug for DevTools)
 ```
 
-To build a standalone Windows executable at `dist/LIBS_Viewer/LIBS_Viewer.exe`:
+To build a standalone Windows executable at `dist/ElementBench/ElementBench.exe`:
 
 ```powershell
 pip install pyinstaller
@@ -131,21 +131,21 @@ python scripts/build_exe.py        # add --zip for a portable archive
 
 ## NIST line database
 
-[nist/build.py](src/libs_viewer/nist/build.py) builds `nist_handbook.sqlite` from the
+[nist/build.py](src/elementbench/nist/build.py) builds `nist_handbook.sqlite` from the
 [NIST Handbook of Basic Atomic Spectroscopic Data](https://physics.nist.gov/PhysRefData/Handbook/),
 Tables 1-7 for Z = 1-99. To limit the load on NIST's servers, it is built once and stored on
 disk. A prebuilt download may be offered in a future release.
 
 Building or rebuilding it is a **user-only** (tier 3) action. The database and the raw-page
-cache live in the per-user data folder (`%LOCALAPPDATA%\libs_viewer\` on Windows; set
-`LIBS_VIEWER_DATA` to use another folder; `libs-viewer paths` shows it). Analysis code opens the
+cache live in the per-user data folder (`%LOCALAPPDATA%\elementbench\` on Windows; set
+`ELEMENTBENCH_DATA` to use another folder; `elementbench paths` shows it). Analysis code opens the
 database read-only.
 
 ```powershell
-libs-viewer nist build                         # full build, keeps raw pages for fast rebuilds
-libs-viewer nist build --elements Ce Gd --force  # re-parse some elements (from cache if present)
-libs-viewer nist build --no-cache              # don't read or keep raw pages
-libs-viewer nist status
+elementbench nist build                         # full build, keeps raw pages for fast rebuilds
+elementbench nist build --elements Ce Gd --force  # re-parse some elements (from cache if present)
+elementbench nist build --no-cache              # don't read or keep raw pages
+elementbench nist status
 ```
 
 With every page cached, a rebuild needs no network at all (robots.txt is only requested when
@@ -186,7 +186,7 @@ temperature (300 → 350 → 400 °C), both overall and line by line?
 | 9 | Map files to sample / element / temperature from a manifest or file-name pattern | `study_plan` ([loading contract](#loading-contract)) | Done |
 | 10 | Grouped bar chart of key ratios across samples (one for Ce, one for Gd) | `plot_study` (line plots per sample) | Partial: bar chart planned |
 | 11 | Export tables and figures sized for slides | `StudyResult.save` (CSV + `settings.json` + `summary.txt`) | Partial: XLSX and slide-size figures planned |
-| 12 | One call that runs the whole study for a folder and records provenance | `run_study`, `libs-viewer analyze` | Done (provenance partial) |
+| 12 | One call that runs the whole study for a folder and records provenance | `run_study`, `elementbench analyze` | Done (provenance partial) |
 
 ## Concept of operations (CONOPS)
 
@@ -214,7 +214,7 @@ so results don't depend on who (or what) pushed the buttons.
 
 | Actor | Interface | Can do |
 |---|---|---|
-| **Researcher** (lab user) | Native desktop app (`libs-viewer app` / `.exe`), CLI (`libs-viewer`), Python / notebook | Everything, including the user-only tools below |
+| **Researcher** (lab user) | Native desktop app (`elementbench app` / `.exe`), CLI (`elementbench`), Python / notebook | Everything, including the user-only tools below |
 | **LLM assistant** (Claude, Gemini, ChatGPT, or any MCP client) | MCP server *(planned)* | Read data, look up lines, run analyses, make figures and tables, inside the data folder it is given |
 | **Reader** (colleague, advisor, reviewer) | Exported tables / figures / slides | Read results and their recorded settings |
 
@@ -305,32 +305,32 @@ opens the database read-only.
 
 ## API reference
 
-Everything below except plotting is importable from `libs_viewer.libs`
-(e.g. `from libs_viewer.libs import LoadLIBSData, analyze_sample`).
+Everything below except plotting is importable from `elementbench.libs`
+(e.g. `from elementbench.libs import LoadLIBSData, analyze_sample`).
 
 <details>
 <summary>Show all functions and classes</summary>
 
 | Area | Function / class | Module | Notes |
 |---|---|---|---|
-| Load a file, folder or manifest | `LoadLIBSData(path, recursive=False, manifest=None)`, `.overview()`, `.labels` | [loading.py](src/libs_viewer/libs/loading.py) | Dict-like `{relative path: LIBSFile}`; `overview()` = manifest labels + one row of key settings per file; folder mode skips unreadable files with a warning, manifest mode raises (see [Loading contract](#loading-contract)) |
-| One file | `LIBSFile` (`spectra`, `acquisitions`, `params`, `positions`, `wavelengths`, `n_locations`, `storage`, `shots_per_location()`, `describe()`, `subset(columns=, locations=)`, `accumulate()`, `param_table()`, `varying_params()`) | [loading.py](src/libs_viewer/libs/loading.py) | `acquisitions` = one row per stored spectrum: `location`, `shot`, `shots_summed`, X/Y/Z and every instrument parameter. Locations come from the channel names (checked against the stage position, else grouped by position). `accumulate()` sums each location's spectra into one (as if Accumulate = 1). `SettingsWarning` when settings differ between stored spectra; `LayoutWarning` when one location's spectra sit at different positions, two locations share a position, a location holds repeated accumulated spectra, or `accumulate()` has nothing to do (`run_study` puts layout warnings in `notes`) |
-| File names | `temperature_from_name` | [plan.py](src/libs_viewer/libs/plan.py) | `..._300C.tdms`, `..._300_3.5delay.tdms` |
-| Read a manifest | `read_manifest(manifest, folder=None)` | [plan.py](src/libs_viewer/libs/plan.py) | CSV / XLSX / DataFrame → table with `file` + label columns; only `file` required; raises on missing / duplicate / non-`.tdms` files |
-| Which file is which | `study_plan(folder, pattern=... \| manifest=..., temperatures=None)` | [plan.py](src/libs_viewer/libs/plan.py) | Pattern placeholders `{element}` `{sample}` `{temperature}` `*`; manifest CSV / XLSX `file, element, sample, temperature[, use_columns]`; raises if neither, on unmatched files, duplicates or ambiguous temperatures |
-| Whole study in one call | `run_study(folder, elements, baseline, baseline_params, pattern \| manifest, ...)` → `StudyResult`; CLI `libs-viewer analyze` | [study.py](src/libs_viewer/libs/study.py) | Plan → drop stored spectra with other gate/energy → per-shot spectra + saturation → NIST lines → areas, R_direct, R_rel, location and shot scatter. `notes` lists every automatic decision; `save()` writes CSVs + `settings.json` (provenance) + `summary.txt` |
-| Baseline check / study figure | `plot_baseline`, `plot_study` | [plotting.py](src/libs_viewer/libs/plotting.py) | Spectrum with fitted continuum + corrected spectrum; R_rel / R_total vs temperature per sample |
-| Shot scaling | `per_shot_spectrum`, `per_shot_columns`, `location_spectra` | [processing.py](src/libs_viewer/libs/processing.py) | All counts ÷ all shots (every shot weighs the same, accumulated or not); per stored spectrum; per location |
-| Continuum removal | `global_baseline(wl, y, method, **params)`; methods in `BASELINES` (`'snip'`, `'airpls'`), add more with `@register_baseline` | [processing.py](src/libs_viewer/libs/processing.py) | via `pybaselines`. Every function that takes a baseline (`areas_table`, `analyze_sample`, `run_study`, `plot_baseline`) takes `method` + a `baseline_params` dict |
-| Saturation | `saturated_mask`, `exclusion_mask` | [processing.py](src/libs_viewer/libs/processing.py) | Flags clipped pixels across all files of a sample (single shots at full scale; accumulated spectra from ~80% of it, to catch shots that clipped only some of the time) |
-| Total area | `total_area` | [metrics.py](src/libs_viewer/libs/metrics.py) | Optional exclusion of saturated pixels / nm ranges |
-| Line area | `peak_bounds`, `line_window`, `integrate_local_peak` | [metrics.py](src/libs_viewer/libs/metrics.py) | Valley-to-valley (or fixed) window, straight local baseline through the mean of 2 edge pixels each side |
-| Line choice | `select_lines` | [lines.py](src/libs_viewer/libs/lines.py) | NIST candidates filtered by detection, blending, saturation, interferents |
-| Sample tables | `analyze_sample`, `areas_table`, `ratio_tables` | [analysis.py](src/libs_viewer/libs/analysis.py) | Same pixel windows at every temperature; `areas_table` measures any set of spectra (e.g. per location); `R_direct` and `R_rel` tables. R_rel, R_total and the Total scatter use `Total (excl. sat.)` (clipped pixels left out); the plain `Total` is kept for reference. `RatioWarning` when a line window holds saturated pixels, when `Total` is chosen but largely saturated (`saturated_share`), or when a reference area is ≤ 0 (ratios NaN) |
-| Spectrum plot | `plot_spectrum` | [plotting.py](src/libs_viewer/libs/plotting.py) | Log-y, zoom, peak labels, reference lines; returns a matplotlib `Figure` |
-| Line lookups | `strong_lines`, `lines_near(peaks, tol, elements)`, `elements`, `database_info` | [query.py](src/libs_viewer/nist/query.py) | Read-only; air wavelengths in nm (the Handbook's vacuum values below 200 nm are converted, ~0.06 nm) |
-| Peaks in a spectrum | `detect_peaks(wl, y, min_prominence, exclude)` | [metrics.py](src/libs_viewer/libs/metrics.py) | One row per peak; the same test `select_lines` uses |
-| Line database | `libs-viewer nist build` | [build.py](src/libs_viewer/nist/build.py) | User only. See [NIST line database](#nist-line-database) |
+| Load a file, folder or manifest | `LoadLIBSData(path, recursive=False, manifest=None)`, `.overview()`, `.labels` | [loading.py](src/elementbench/libs/loading.py) | Dict-like `{relative path: LIBSFile}`; `overview()` = manifest labels + one row of key settings per file; folder mode skips unreadable files with a warning, manifest mode raises (see [Loading contract](#loading-contract)) |
+| One file | `LIBSFile` (`spectra`, `acquisitions`, `params`, `positions`, `wavelengths`, `n_locations`, `storage`, `shots_per_location()`, `describe()`, `subset(columns=, locations=)`, `accumulate()`, `param_table()`, `varying_params()`) | [loading.py](src/elementbench/libs/loading.py) | `acquisitions` = one row per stored spectrum: `location`, `shot`, `shots_summed`, X/Y/Z and every instrument parameter. Locations come from the channel names (checked against the stage position, else grouped by position). `accumulate()` sums each location's spectra into one (as if Accumulate = 1). `SettingsWarning` when settings differ between stored spectra; `LayoutWarning` when one location's spectra sit at different positions, two locations share a position, a location holds repeated accumulated spectra, or `accumulate()` has nothing to do (`run_study` puts layout warnings in `notes`) |
+| File names | `temperature_from_name` | [plan.py](src/elementbench/libs/plan.py) | `..._300C.tdms`, `..._300_3.5delay.tdms` |
+| Read a manifest | `read_manifest(manifest, folder=None)` | [plan.py](src/elementbench/libs/plan.py) | CSV / XLSX / DataFrame → table with `file` + label columns; only `file` required; raises on missing / duplicate / non-`.tdms` files |
+| Which file is which | `study_plan(folder, pattern=... \| manifest=..., temperatures=None)` | [plan.py](src/elementbench/libs/plan.py) | Pattern placeholders `{element}` `{sample}` `{temperature}` `*`; manifest CSV / XLSX `file, element, sample, temperature[, use_columns]`; raises if neither, on unmatched files, duplicates or ambiguous temperatures |
+| Whole study in one call | `run_study(folder, elements, baseline, baseline_params, pattern \| manifest, ...)` → `StudyResult`; CLI `elementbench analyze` | [study.py](src/elementbench/libs/study.py) | Plan → drop stored spectra with other gate/energy → per-shot spectra + saturation → NIST lines → areas, R_direct, R_rel, location and shot scatter. `notes` lists every automatic decision; `save()` writes CSVs + `settings.json` (provenance) + `summary.txt` |
+| Baseline check / study figure | `plot_baseline`, `plot_study` | [plotting.py](src/elementbench/libs/plotting.py) | Spectrum with fitted continuum + corrected spectrum; R_rel / R_total vs temperature per sample |
+| Shot scaling | `per_shot_spectrum`, `per_shot_columns`, `location_spectra` | [processing.py](src/elementbench/libs/processing.py) | All counts ÷ all shots (every shot weighs the same, accumulated or not); per stored spectrum; per location |
+| Continuum removal | `global_baseline(wl, y, method, **params)`; methods in `BASELINES` (`'snip'`, `'airpls'`), add more with `@register_baseline` | [processing.py](src/elementbench/libs/processing.py) | via `pybaselines`. Every function that takes a baseline (`areas_table`, `analyze_sample`, `run_study`, `plot_baseline`) takes `method` + a `baseline_params` dict |
+| Saturation | `saturated_mask`, `exclusion_mask` | [processing.py](src/elementbench/libs/processing.py) | Flags clipped pixels across all files of a sample (single shots at full scale; accumulated spectra from ~80% of it, to catch shots that clipped only some of the time) |
+| Total area | `total_area` | [metrics.py](src/elementbench/libs/metrics.py) | Optional exclusion of saturated pixels / nm ranges |
+| Line area | `peak_bounds`, `line_window`, `integrate_local_peak` | [metrics.py](src/elementbench/libs/metrics.py) | Valley-to-valley (or fixed) window, straight local baseline through the mean of 2 edge pixels each side |
+| Line choice | `select_lines` | [lines.py](src/elementbench/libs/lines.py) | NIST candidates filtered by detection, blending, saturation, interferents |
+| Sample tables | `analyze_sample`, `areas_table`, `ratio_tables` | [analysis.py](src/elementbench/libs/analysis.py) | Same pixel windows at every temperature; `areas_table` measures any set of spectra (e.g. per location); `R_direct` and `R_rel` tables. R_rel, R_total and the Total scatter use `Total (excl. sat.)` (clipped pixels left out); the plain `Total` is kept for reference. `RatioWarning` when a line window holds saturated pixels, when `Total` is chosen but largely saturated (`saturated_share`), or when a reference area is ≤ 0 (ratios NaN) |
+| Spectrum plot | `plot_spectrum` | [plotting.py](src/elementbench/libs/plotting.py) | Log-y, zoom, peak labels, reference lines; returns a matplotlib `Figure` |
+| Line lookups | `strong_lines`, `lines_near(peaks, tol, elements)`, `elements`, `database_info` | [query.py](src/elementbench/nist/query.py) | Read-only; air wavelengths in nm (the Handbook's vacuum values below 200 nm are converted, ~0.06 nm) |
+| Peaks in a spectrum | `detect_peaks(wl, y, min_prominence, exclude)` | [metrics.py](src/elementbench/libs/metrics.py) | One row per peak; the same test `select_lines` uses |
+| Line database | `elementbench nist build` | [build.py](src/elementbench/nist/build.py) | User only. See [NIST line database](#nist-line-database) |
 
 </details>
 
@@ -344,8 +344,8 @@ One installable package. Nothing in `core`, `nist`, or the analysis modules of `
 <summary>Show the directory tree</summary>
 
 ```
-pyproject.toml          package metadata, extras [api] [desktop] [dev] [mcp] [all], `libs-viewer` CLI
-src/libs_viewer/
+pyproject.toml          package metadata, extras [api] [desktop] [dev] [mcp] [all], `elementbench` CLI
+src/elementbench/
   core/                 shared by LIBS, ICP-MS, ...
     paths.py            per-user data folder (NIST database + page cache)
     session.py          bounded in-memory SessionStore for API & desktop sessions
@@ -372,9 +372,9 @@ src/libs_viewer/
   app/                  native pywebview desktop launcher, bundled icons/splash, staged frontend static/
   icpms/                (planned) Agilent 7000 loader & analysis on the same core
   mcp/                  (planned) MCP server over core/tools.py (tiers 0-2 only)
-  cli.py                `libs-viewer analyze | app | paths | nist build | nist status`
+  cli.py                `elementbench analyze | app | paths | nist build | nist status`
 frontend/               Vite + React + TypeScript + Plotly.js (scattergl) desktop UI source
-packaging/              PyInstaller entrypoint (`desktop_entry.py`), spec (`libs_viewer.spec`), Inno Setup (`installer.iss`)
+packaging/              PyInstaller entrypoint (`desktop_entry.py`), spec (`elementbench.spec`), Inno Setup (`installer.iss`)
 scripts/                build_frontend.py, build_exe.py, dev_api.py, export_openapi.py, profile_pipeline.py
 docs/plan/              architecture plans and work-chunk roadmap (API, TypeScript UI, NIST ASD, MCP, ICP-MS)
 tests/                  pytest; synthetic .tdms files, real NIST pages in tests/fixtures/nist, API & app tests
@@ -390,9 +390,9 @@ Install from a clone in editable mode with the extras you need:
 
 | Command | Adds |
 |---|---|
-| `pip install -e .` | Core library and `libs-viewer` CLI |
-| `pip install -e ".[api]"` | Local FastAPI server (`libs_viewer.api`) |
-| `pip install -e ".[desktop]"` | Native desktop window (`libs-viewer app`); includes `api` |
+| `pip install -e .` | Core library and `elementbench` CLI |
+| `pip install -e ".[api]"` | Local FastAPI server (`elementbench.api`) |
+| `pip install -e ".[desktop]"` | Native desktop window (`elementbench app`); includes `api` |
 | `pip install -e ".[dev]"` | pytest, httpx2, py-spy |
 | `pip install -e ".[mcp]"` | Dependencies for the planned MCP server |
 | `pip install -e ".[all]"` | Everything above |
@@ -419,7 +419,7 @@ Released changes are listed in the [changelog](CHANGELOG.md).
 ## Contributing and contact
 
 Bug reports and feature requests are welcome through
-[GitHub Issues](https://github.com/smithjt6/LIBS_Viewer/issues), and code contributions through
+[GitHub Issues](https://github.com/smithjt6/ElementBench/issues), and code contributions through
 pull requests.
 
 **Author:** John Smith, University of Utah

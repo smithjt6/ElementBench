@@ -151,6 +151,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/update-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Core Update Check
+         * @description Check GitHub Releases for a newer ElementBench version (UI-only, fails softly offline).
+         */
+        get: operations["core_update_check_api_core_update_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/icpms/status": {
         parameters: {
             query?: never;
@@ -1145,6 +1165,21 @@ export interface components {
             /** Unloaded */
             unloaded: boolean;
         };
+        /** UpdateCheckResponse */
+        UpdateCheckResponse: {
+            /** Current Version */
+            current_version: string;
+            /** Error */
+            error?: string | null;
+            /** Latest Version */
+            latest_version?: string | null;
+            /** Release Notes Url */
+            release_notes_url: string;
+            /** Release Url */
+            release_url: string;
+            /** Update Available */
+            update_available: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1381,6 +1416,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    core_update_check_api_core_update_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateCheckResponse"];
                 };
             };
         };

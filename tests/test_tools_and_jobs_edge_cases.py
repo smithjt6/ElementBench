@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from libs_viewer.core import (
+from elementbench.core import (
     MCP_MAX_TIER,
     JobCancelled,
     JobExpired,
@@ -516,7 +516,7 @@ class TestJobRunnerEdges:
 # --------------------------------------------------------------------------- #
 def test_importing_core_does_not_load_ui_api_mcp_or_matplotlib():
     code = (
-        "import sys, libs_viewer.core\n"
+        "import sys, elementbench.core\n"
         "bad = {'matplotlib', 'fastapi', 'mcp', 'streamlit', 'uvicorn'} & set(sys.modules)\n"
         "assert not bad, bad\n"
     )

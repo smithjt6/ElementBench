@@ -1,5 +1,5 @@
 /**
- * Sidebar Help Drawer for the LIBS Viewer app.
+ * Sidebar Help Drawer for the ElementBench app.
  *
  * Features:
  *   - Markdown-rendered content from `/api/core/docs/{id}` (e.g. `libs/loading_and_manifests`)

@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 from nptdms import ChannelObject, TdmsWriter
 
-from libs_viewer.libs import loading
-from libs_viewer.nist import build
+from elementbench.libs import loading
+from elementbench.nist import build
 
 NIST_FIXTURES = Path(__file__).parent / 'fixtures' / 'nist'
 

@@ -12,9 +12,9 @@ import pytest
 
 matplotlib.use('Agg')
 
-from libs_viewer import cli  # noqa: E402
-from libs_viewer.libs import TOTAL, run_study, study_plan  # noqa: E402
-from libs_viewer.libs.plotting import plot_baseline, plot_study  # noqa: E402
+from elementbench import cli  # noqa: E402
+from elementbench.libs import TOTAL, run_study, study_plan  # noqa: E402
+from elementbench.libs.plotting import plot_baseline, plot_study  # noqa: E402
 from conftest import gaussian, write_tdms  # noqa: E402
 
 WL = np.round(np.arange(390.0, 420.0, 0.02), 4)
@@ -238,7 +238,7 @@ def test_plots(study, nist_db):
 
 def test_chosen_line_the_sample_does_not_show_is_dropped_with_a_note(study, nist_db):
     from types import SimpleNamespace
-    from libs_viewer.libs.study import _measurable
+    from elementbench.libs.study import _measurable
     zigzag = 100.0 + 5.0 * (np.arange(len(WL)) % 2)          # no line: every window is 3 pixels
     near_line = np.abs(WL - 418.6596) < 0.3                  # one real line, in a spectrum otherwise empty
     sample = SimpleNamespace(name='Ce s1', spectra={300: np.where(near_line, ce_spectrum(1), zigzag)})
@@ -253,7 +253,7 @@ def test_chosen_line_the_sample_does_not_show_is_dropped_with_a_note(study, nist
 
 
 def test_plots_as_the_study_page_calls_them(study, nist_db):
-    from libs_viewer.libs.plotting import plot_spectrum
+    from elementbench.libs.plotting import plot_spectrum
     r = run_study(study, pattern=PATTERN, n_lines=3, db_path=nist_db, scatter=False)
     spectrum = r.spectra['Ce s1'][350]
     fig = plot_baseline(r.wl, spectrum, method=r.settings['baseline'],

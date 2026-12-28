@@ -15,6 +15,7 @@ import {
   type JobStatusResponse,
   type NISTStatusResponse,
 } from '../api/client';
+import { parseElementSymbols } from '../api/nistFilter';
 
 interface NistSetupModalProps {
   nistStatus: NISTStatusResponse;
@@ -39,16 +40,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
     setError(null);
     setDoneMessage(null);
 
-    const elements =
-      buildMode === 'subset'
-        ? subsetText
-            .split(/[\s,]+/)
-            .map((s) => {
-              const t = s.trim();
-              return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
-            })
-            .filter(Boolean)
-        : null;
+    const elements = buildMode === 'subset' ? parseElementSymbols(subsetText) : null;
 
     if (buildMode === 'subset' && elements?.length === 0) {
       setError('Enter at least one element symbol, e.g. Ce, Gd.');
@@ -102,7 +94,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
         <div className="modal-header">
           <img src="/favicon.png" alt="" className="modal-icon" />
           <div>
-            <h2 id="nist-setup-title">Welcome to LIBS Viewer</h2>
+            <h2 id="nist-setup-title">Welcome to ElementBench</h2>
             <p className="muted">One-time setup: local NIST atomic-line database</p>
           </div>
         </div>
@@ -176,7 +168,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
         <div className="modal-actions">
           {doneMessage ? (
             <button type="button" className="btn-primary" onClick={onDismiss}>
-              Start using LIBS Viewer
+              Start using ElementBench
             </button>
           ) : isRunning ? (
             <button type="button" className="btn-secondary" onClick={() => void handleCancelBuild()}>

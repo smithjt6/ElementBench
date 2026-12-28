@@ -5,7 +5,7 @@ function makeMockWindow(api?: PyWebViewApi) {
   const target = new EventTarget();
   const win = {
     pywebview: (api ? { api } : undefined) as { api?: PyWebViewApi } | undefined,
-    __LIBS_VIEWER_TOKEN__: undefined as string | undefined,
+    __ELEMENTBENCH_TOKEN__: undefined as string | undefined,
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     addEventListener: target.addEventListener.bind(target),
@@ -39,7 +39,7 @@ describe('desktop bridge (pywebview)', () => {
 
     expect(isDesktopApp()).toBe(true);
     await initDesktopSession();
-    expect(win.__LIBS_VIEWER_TOKEN__).toBe('tok-123');
+    expect(win.__ELEMENTBENCH_TOKEN__).toBe('tok-123');
     expect(api.get_session_token).toHaveBeenCalledTimes(1);
 
     await expect(pickFile()).resolves.toBe('C:\\data\\sample.tdms');
@@ -62,7 +62,7 @@ describe('desktop bridge (pywebview)', () => {
     win.dispatchEvent(new Event('pywebviewready'));
     await pending;
 
-    expect(win.__LIBS_VIEWER_TOKEN__).toBe('tok-late');
+    expect(win.__ELEMENTBENCH_TOKEN__).toBe('tok-late');
     await expect(pickFile()).resolves.toBeNull();
     await expect(pickFolder()).resolves.toBeNull();
   });

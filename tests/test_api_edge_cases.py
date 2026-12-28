@@ -16,10 +16,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import NIST_FIXTURES
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app, generate_session_token
-from libs_viewer.api.security import StrictHostMiddleware
-from libs_viewer.core import JobCancelled, JobRunner, SessionStore
-from libs_viewer.nist import build as nist_build
+from elementbench.api import SESSION_TOKEN_HEADER, create_app, generate_session_token
+from elementbench.api.security import StrictHostMiddleware
+from elementbench.core import JobCancelled, JobRunner, SessionStore
+from elementbench.nist import build as nist_build
 
 TOKEN = 'edge-case-token'
 HOST = '127.0.0.1:8765'
@@ -253,7 +253,7 @@ class TestCreateApp:
             mine.submit(lambda p, c: 1)                       # still usable
 
     def test_default_paths_follow_the_data_dir_override(self, tmp_path, monkeypatch):
-        monkeypatch.setenv('LIBS_VIEWER_DATA', str(tmp_path / 'userdata'))
+        monkeypatch.setenv('ELEMENTBENCH_DATA', str(tmp_path / 'userdata'))
         _, client = _client()
         with client:
             body = client.get('/api/core/status').json()
@@ -523,7 +523,7 @@ class TestErrorMapping:
     """There are no blanket KeyError/ValueError handlers: unexpected ones must be 500s."""
 
     def test_unexpected_keyerror_in_a_route_is_a_500_not_a_404(self, nist_db, monkeypatch):
-        from libs_viewer.nist import query
+        from elementbench.nist import query
 
         def boom(*a, **k):
             raise KeyError('internal bug')
@@ -534,7 +534,7 @@ class TestErrorMapping:
             assert client.get('/api/nist/elements').status_code == 500
 
     def test_unexpected_valueerror_in_a_route_is_a_500_not_a_400(self, nist_db, monkeypatch):
-        from libs_viewer.nist import query
+        from elementbench.nist import query
 
         def boom(*a, **k):
             raise ValueError('internal bug')
@@ -570,7 +570,7 @@ class TestErrorMapping:
 
 class TestDatabaseInfoAndCli:
     def test_database_info_reports_error_instead_of_raising(self, tmp_path):
-        from libs_viewer.nist import query
+        from elementbench.nist import query
 
         bad = tmp_path / 'bad.sqlite'
         bad.write_bytes(b'garbage')
@@ -579,7 +579,7 @@ class TestDatabaseInfoAndCli:
         assert 'elements' not in info and 'rows' not in info
 
     def test_cli_status_handles_an_unreadable_database(self, tmp_path, capsys):
-        from libs_viewer import cli
+        from elementbench import cli
 
         bad = tmp_path / 'bad.sqlite'
         bad.write_bytes(b'garbage')
@@ -660,7 +660,7 @@ class TestBuildDatabaseCancellation:
         assert not db.exists()
 
     def test_cancel_between_elements_keeps_finished_elements_and_closes_the_db(self, tmp_path, cache):
-        from libs_viewer.nist import query
+        from elementbench.nist import query
 
         db = tmp_path / 'n.sqlite'
         ev = threading.Event()

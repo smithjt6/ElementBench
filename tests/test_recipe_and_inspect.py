@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from conftest import gaussian, write_tdms
-from libs_viewer.libs import (
+from elementbench.libs import (
     BASELINES,
     LIBSFile,
     LIBSRecipe,
@@ -56,7 +56,7 @@ def test_recipe_defaults_and_baseline_validation():
 
 def test_recipe_from_legacy_v020_settings():
     legacy = {
-        'libs_viewer': '0.2.0',
+        'elementbench': '0.2.0',
         'folder': '/data',
         'baseline': 'asls',
         'baseline_params': {'lam': 1e7, 'p': 0.02},
@@ -135,7 +135,7 @@ def test_from_settings_versions_and_nulls():
 
 def test_from_settings_never_reads_per_sample_lines_as_the_choice():
     measured = {'Ce 1 wt%': {'Ce II 418.66': 418.6596}}
-    assert LIBSRecipe.from_settings({'libs_viewer': '0.2.0', 'lines': measured}).lines is None
+    assert LIBSRecipe.from_settings({'elementbench': '0.2.0', 'lines': measured}).lines is None
     assert LIBSRecipe.from_settings({'chosen_lines': None, 'lines': measured}).lines is None
     # a bare recipe dict has no provenance keys: its lines are per element
     assert LIBSRecipe.from_settings({'lines': {'Ce': [418.66]}}).lines == {'Ce': [418.66]}

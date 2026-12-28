@@ -24,7 +24,7 @@ import {
   type StudyResponse,
 } from '../api/libs';
 import type { NISTLineRecord } from '../api/nist';
-import { findMissingManifestLabels } from '../api/nistFilter';
+import { findMissingManifestLabels, parseElementSymbols } from '../api/nistFilter';
 import { DataTable } from '../components/DataTable';
 import { LineSelectionPanel } from '../components/LineSelectionPanel';
 import { RatioPlot } from '../components/RatioPlot';
@@ -280,10 +280,7 @@ export function StudyPage({
       linesToUse = Object.keys(filtered).length > 0 ? filtered : null;
     }
 
-    const extraInterferents = interferentsText
-      .split(/[\s,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const extraInterferents = parseElementSymbols(interferentsText);
 
     try {
       const submitted = await submitStudy({

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from libs_viewer.libs import (BASELINES, LIBSFile, baseline_settings, exclusion_mask,
+from elementbench.libs import (BASELINES, LIBSFile, baseline_settings, exclusion_mask,
                               global_baseline, location_spectra, register_baseline,
                               mask_ranges, per_shot_columns, per_shot_spectrum, saturated_mask,
                               saturated_pixels, saturation_summary)
@@ -158,7 +158,7 @@ def test_baseline_params_change_the_fit():
 
 
 def test_register_baseline_makes_a_method_usable_everywhere():
-    from libs_viewer.libs import analyze_sample
+    from elementbench.libs import analyze_sample
     try:
         @register_baseline('flat_test', 'A constant level, for this test only.', level=50.0)
         def _flat(wl, y, level):

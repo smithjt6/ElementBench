@@ -195,25 +195,25 @@ mapped to the 5 overarching phases.
 ## Phase 5 — Refactor Pass, Version Tag (`v0.3.0`), Rename Check & Next Milestones
 *Branch: `main`*
 
-- [ ] **Chunk 5.1 — Codebase consolidation & structure refactor** *(sub-branch `refactor/cleanup` off `feats`)*
-  - Review module boundaries across `core/`, `libs/`, `nist/`, `api/`, and `frontend/` to clean up
-    scattered helpers, tighten public exports (`__init__.py`), remove dead code, and make imports
-    and responsibilities consistent before locking in `v0.3.0` and MCP.
-  - Keep frontend CSS tokens/theming clean and modular so ICP-MS styling can be customized hands-on
-    on its own theme/tab once the ICP-MS section lands.
+- [x] **Chunk 5.1 — Codebase consolidation & structure refactor** *(sub-branch `refactor/cleanup` off `feats`)*
+  - Split monolithic `frontend/src/styles.css` into 10 modular element/feature stylesheets under
+    `frontend/src/styles/` (`tokens.css` with ICP-MS theme hook, `layout.css`, `buttons.css`,
+    `forms.css`, `alerts.css`, `tables.css`, `plots.css`, `modals.css`, `periodic-table.css`,
+    `docs.css`).
+  - Deduplicated element-symbol parsing (`parseElementSymbols` in `nistFilter.ts`, shared by
+    `SettingsPage`, `NistSetupModal`, and `StudyPage`), tightened `core/__init__.py` exports and
+    top-level docstrings, cleaned stale Streamlit references, and added `libs_viewer.icpms` to the
+    import-boundary check.
   - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
     full test suite + frontend build stay green.
 
-- [ ] **Chunk 5.2 — Rename decision, update checker, release audit & tag `v0.3.0`**
-  - Finalize any repo / package / server rename **before** MCP ships (so user MCP configs stay
-    stable).
-  - Add a non-blocking **in-app update checker** (Tier 3 / UI-only, never exposed to MCP): checks
-    GitHub Releases (`releases/latest`) with a short timeout (silently skipped offline), shows a
-    dismissible banner with a direct link to the latest release/installer when a newer tag exists,
-    and adds a **Check for updates** button + version status on the **Settings** page.
-  - Run full test suite + Windows `.exe` / `Setup.exe` smoke test, update `README.md` &
-    `CHANGELOG.md`, bump `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the installer & portable
-    zip on GitHub Releases.
+- [x] **Chunk 5.2 — Rename decision, update checker, release audit & tag `v0.3.0`**
+  - Renamed repo/package/CLI/app to **ElementBench** (`elementbench`) with backward-compatible
+    `core/paths.py` NIST DB fallback, `CITATION.cff`, and updated ElementBench splash art.
+  - Added non-blocking **in-app update checker** (`core/updates.py` + `GET /api/core/update-check`,
+    UI-only / never MCP) with a dismissible top banner and Settings **Check for updates** button.
+  - Updated `CHANGELOG.md`, bumped `__version__ = '0.3.0'` (`__init__.py` & `CITATION.cff`), and
+    verified full Python + frontend suites & `ElementBench-0.3.0-Setup.exe`.
   - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows installer and built-in update
     notifications for future versions.
 

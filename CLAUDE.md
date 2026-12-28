@@ -4,25 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Installable Python package `libs_viewer` for loading, processing and comparing LIBS spectra from
+Installable Python package `elementbench` for loading, processing and comparing LIBS spectra from
 **Applied Spectra `.tdms` files only**, with a local NIST Handbook line database. [README.md](README.md)
 holds the CONOPS (actors, operating principles, loading contract, tool access tiers) and the
 phased roadmap; read it before adding features. The desktop UI is a TypeScript/React + Plotly.js
 (`scattergl`) app in [frontend/](frontend/) served over a local-only FastAPI API
-([src/libs_viewer/api/](src/libs_viewer/api/)) inside a native `pywebview` window
-([src/libs_viewer/app/](src/libs_viewer/app/)), which an upcoming MCP server will share via
+([src/elementbench/api/](src/elementbench/api/)) inside a native `pywebview` window
+([src/elementbench/app/](src/elementbench/app/)), which an upcoming MCP server will share via
 `core/tools.py`. ICP-MS (Agilent 7000) comes after. The architecture plan and commit-sized work
 chunks are in [docs/plan/](docs/plan/): check `WORK_CHUNKS.md` for the current chunk before
 starting new work.
 
 ## Environment and commands
 
-- Conda env `libs_viewer` (Python 3.11+ / 3.12), installed editable (`pip install -e ".[dev]"`).
+- Conda env `elementbench` (Python 3.11+ / 3.12), installed editable (`pip install -e ".[dev]"`).
   An older base conda Python (e.g. numpy 1.x, no pybaselines) will not work.
 - Tests: `python -m pytest` from the repo root (no network; NIST tests build from `tests/fixtures/nist`).
-- CLI: `libs-viewer analyze | app | paths | nist status | nist build` (`Scripts\libs-viewer.exe` in the env).
+- CLI: `elementbench analyze | app | paths | nist status | nist build` (`Scripts\elementbench.exe` in the env).
 - Frontend dev: `python scripts/dev_api.py --reload` + `cd frontend && npm run dev`; tests: `npm test` & `npm run typecheck`.
-- Desktop build: `python scripts/build_frontend.py` (stages `src/libs_viewer/app/static/`), `python scripts/build_exe.py --zip --installer` (PyInstaller `.exe` + Inno Setup `Setup.exe`).
+- Desktop build: `python scripts/build_frontend.py` (stages `src/elementbench/app/static/`), `python scripts/build_exe.py --zip --installer` (PyInstaller `.exe` + Inno Setup `Setup.exe`).
 - Profiling: `python scripts/profile_pipeline.py <data folder>` times load, session store and
   (with `--study --manifest`) `run_study`; `--cprofile` lists the slowest functions. For flame
   graphs use py-spy (a `dev` extra): `py-spy record -o profile.svg -- python scripts/profile_pipeline.py <folder> --repeat 5`.
@@ -33,26 +33,26 @@ starting new work.
 
 ## Layout
 
-- [src/libs_viewer/libs/](src/libs_viewer/libs/): `loading` (LIBSFile, LoadLIBSData),
+- [src/elementbench/libs/](src/elementbench/libs/): `loading` (LIBSFile, LoadLIBSData),
   `plan` (read_manifest, study_plan, temperature_from_name), `processing` (per-shot scaling, baseline registry `BASELINES` / `register_baseline`, saturation), `metrics` (total / line areas),
   `lines` (NIST line selection), `analysis` (analyze_sample, ratio tables), `study` (run_study: the
   whole pipeline in one call, mirrored step by step in examples/end_to_end_temp_study.ipynb),
   `plotting` (returns Figure).
   `libs/__init__` re-exports everything except plotting.
-- [src/libs_viewer/nist/](src/libs_viewer/nist/): `build` (Handbook scraper/parsers, user-only),
+- [src/elementbench/nist/](src/elementbench/nist/): `build` (Handbook scraper/parsers, user-only),
   `query` (read-only lookups; wavelengths stored in Å as published (vacuum below 200 nm),
   returned as **air** wavelengths in nm, what the spectrometer measures).
-- [src/libs_viewer/core/](src/libs_viewer/core/): `paths.py` (per-user data folder
-  `%LOCALAPPDATA%\libs_viewer`, override `LIBS_VIEWER_DATA`), `session.py` (bounded `SessionStore`),
+- [src/elementbench/core/](src/elementbench/core/): `paths.py` (per-user data folder
+  `%LOCALAPPDATA%\elementbench`, override `ELEMENTBENCH_DATA`), `session.py` (bounded `SessionStore`),
   `jobs.py` (background `JobRunner` with progress & cancellation), `tools.py` (typed tool registry),
   `tables.py` (JSON-safe DataFrame serialization), `manifest.py` (shared manifest helpers).
-- [src/libs_viewer/api/](src/libs_viewer/api/): local-only FastAPI app (`StrictHostMiddleware`,
+- [src/elementbench/api/](src/elementbench/api/): local-only FastAPI app (`StrictHostMiddleware`,
   required `X-Session-Token`, binary Float32 frames, `/api/core`, `/api/nist`, `/api/libs`).
-- [src/libs_viewer/app/](src/libs_viewer/app/): native `pywebview` desktop launcher, bundled icons &
+- [src/elementbench/app/](src/elementbench/app/): native `pywebview` desktop launcher, bundled icons &
   splash art (`assets/`), and staged Vite build (`static/`, gitignored).
 - [frontend/](frontend/): Vite + React + TypeScript + `Plotly.js` (`scattergl`) desktop UI
   (with OpenAPI-generated `src/api/schema.d.ts` checked for drift by `.github/workflows/frontend.yml`).
-- [packaging/](packaging/): PyInstaller entrypoint (`desktop_entry.py`), spec (`libs_viewer.spec`),
+- [packaging/](packaging/): PyInstaller entrypoint (`desktop_entry.py`), spec (`elementbench.spec`),
   and Inno Setup 6 Windows installer (`installer.iss` + `assets/*.bmp`).
 - [docs/plan/](docs/plan/): `PLAN_API_TS_ASD.md` (API, TypeScript UI, NIST ASD, MCP, versioning)
   and `WORK_CHUNKS.md` (ordered, commit-sized checklist).
@@ -80,8 +80,8 @@ starting new work.
 - Analysis code returns data (arrays/DataFrames); plotting returns a `matplotlib.figure.Figure`
   built without pyplot. No `plt.show()`, no print-only functions.
 - Nothing in `core`, `nist` or the analysis modules imports matplotlib, Streamlit, FastAPI or MCP.
-  Pydantic is allowed there. FastAPI and MCP code go in their own subpackages (`libs_viewer/api/`,
-  `libs_viewer/mcp/`) behind optional extras.
+  Pydantic is allowed there. FastAPI and MCP code go in their own subpackages (`elementbench/api/`,
+  `elementbench/mcp/`) behind optional extras.
 - Profiling and tracing are wanted: slow paths (loading, baselines, study runs, the session
   store) should be measurable. For tracing, use the stdlib `logging` module (a module-level
   `logging.getLogger(__name__)`, no `print`) at stage boundaries such as load, study start/end

@@ -1,4 +1,4 @@
-"""Build the TypeScript frontend and stage `frontend/dist` into `src/libs_viewer/app/static/`.
+"""Build the TypeScript frontend and stage `frontend/dist` into `src/elementbench/app/static/`.
 
 Usage (from the repo root):
 
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT / "frontend"
 DIST_DIR = FRONTEND_DIR / "dist"
-STATIC_DIR = ROOT / "src" / "libs_viewer" / "app" / "static"
+STATIC_DIR = ROOT / "src" / "elementbench" / "app" / "static"
 
 
 def _find_npm() -> str:

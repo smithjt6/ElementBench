@@ -1,11 +1,11 @@
-'''Build the standalone Windows desktop app (`dist/LIBS_Viewer/LIBS_Viewer.exe`) and installer.
+'''Build the standalone Windows desktop app (`dist/ElementBench/ElementBench.exe`) and installer.
 
 Steps:
   1. Build and stage the TypeScript frontend (`scripts/build_frontend.py`), unless `--skip-frontend`.
-  2. Freeze `packaging/libs_viewer.spec` via PyInstaller (`--onedir`), unless `--skip-pyinstaller`.
-  3. Optionally package `dist/LIBS_Viewer/` into a portable zip (`--zip`).
+  2. Freeze `packaging/elementbench.spec` via PyInstaller (`--onedir`), unless `--skip-pyinstaller`.
+  3. Optionally package `dist/ElementBench/` into a portable zip (`--zip`).
   4. Optionally compile `packaging/installer.iss` with Inno Setup (`--installer`) to produce
-     `dist/LIBS_Viewer-<version>-Setup.exe`.
+     `dist/ElementBench-<version>-Setup.exe`.
 '''
 
 from __future__ import annotations
@@ -18,16 +18,16 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SPEC_PATH = REPO_ROOT / 'packaging' / 'libs_viewer.spec'
+SPEC_PATH = REPO_ROOT / 'packaging' / 'elementbench.spec'
 ISS_PATH = REPO_ROOT / 'packaging' / 'installer.iss'
-DIST_DIR = REPO_ROOT / 'dist' / 'LIBS_Viewer'
+DIST_DIR = REPO_ROOT / 'dist' / 'ElementBench'
 
 
 def _read_version() -> str:
     sys.path.insert(0, str(REPO_ROOT / 'src'))
-    import libs_viewer
+    import elementbench
 
-    return libs_viewer.__version__
+    return elementbench.__version__
 
 
 def _find_iscc() -> Path | None:
@@ -69,26 +69,26 @@ def _build_env() -> dict[str, str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Build standalone LIBS_Viewer desktop executable.')
+    parser = argparse.ArgumentParser(description='Build standalone ElementBench desktop executable.')
     parser.add_argument(
         '--skip-frontend',
         action='store_true',
-        help='Skip rebuilding frontend/dist (reuse existing src/libs_viewer/app/static).',
+        help='Skip rebuilding frontend/dist (reuse existing src/elementbench/app/static).',
     )
     parser.add_argument(
         '--skip-pyinstaller',
         action='store_true',
-        help='Skip PyInstaller (reuse existing dist/LIBS_Viewer for --zip or --installer).',
+        help='Skip PyInstaller (reuse existing dist/ElementBench for --zip or --installer).',
     )
     parser.add_argument(
         '--zip',
         action='store_true',
-        help='Also create dist/LIBS_Viewer-<version>-windows-x64.zip for portable distribution.',
+        help='Also create dist/ElementBench-<version>-windows-x64.zip for portable distribution.',
     )
     parser.add_argument(
         '--installer',
         action='store_true',
-        help='Also build dist/LIBS_Viewer-<version>-Setup.exe using Inno Setup 6.',
+        help='Also build dist/ElementBench-<version>-Setup.exe using Inno Setup 6.',
     )
     parser.add_argument(
         '--no-clean',
@@ -106,7 +106,7 @@ def main() -> None:
             check=True,
         )
 
-    exe_path = DIST_DIR / ('LIBS_Viewer.exe' if sys.platform == 'win32' else 'LIBS_Viewer')
+    exe_path = DIST_DIR / ('ElementBench.exe' if sys.platform == 'win32' else 'ElementBench')
 
     if not args.skip_pyinstaller:
         if exe_path.is_file():
@@ -115,7 +115,7 @@ def main() -> None:
             except PermissionError:
                 raise SystemExit(
                     f'{exe_path.name} is currently running and locking {DIST_DIR}. '
-                    'Please close LIBS Viewer first, then re-run scripts/build_exe.py.'
+                    'Please close ElementBench first, then re-run scripts/build_exe.py.'
                 ) from None
 
         pyi_cmd = [sys.executable, '-m', 'PyInstaller', '--noconfirm']
@@ -136,7 +136,7 @@ def main() -> None:
     print(f'\nBuilt standalone app -> {exe_path}')
 
     if args.zip:
-        archive_base = REPO_ROOT / 'dist' / f'LIBS_Viewer-{version}-windows-x64'
+        archive_base = REPO_ROOT / 'dist' / f'ElementBench-{version}-windows-x64'
         zip_path = shutil.make_archive(
             str(archive_base), 'zip', root_dir=DIST_DIR.parent, base_dir=DIST_DIR.name
         )
@@ -156,7 +156,7 @@ def main() -> None:
             cwd=REPO_ROOT,
             check=True,
         )
-        setup_exe = REPO_ROOT / 'dist' / f'LIBS_Viewer-{version}-Setup.exe'
+        setup_exe = REPO_ROOT / 'dist' / f'ElementBench-{version}-Setup.exe'
         print(f'Built Windows installer -> {setup_exe}')
 
 

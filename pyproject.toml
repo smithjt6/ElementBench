@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "libs_viewer"
+name = "elementbench"
 dynamic = ["version"]
 description = "Load, process and compare Applied Spectra LIBS (.tdms) spectra, with a local NIST line database."
 readme = "README.md"
@@ -26,33 +26,33 @@ dependencies = [
 
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
-desktop = ["libs_viewer[api]", "pywebview>=5.0"]
+desktop = ["elementbench[api]", "pywebview>=5.0"]
 mcp = ["mcp>=1.0"]
 dev = [
     "pytest>=7",
     "httpx2>=2.0",         # Starlette TestClient backend (httpx is deprecated in Starlette 1.10+)
     "py-spy>=0.3",         # sampling profiler for scripts/profile_pipeline.py
 ]
-all = ["libs_viewer[api,desktop,mcp,dev]"]
+all = ["elementbench[api,desktop,mcp,dev]"]
 
 [project.urls]
-Homepage = "https://github.com/smithjt6/LIBS_Viewer"
-Repository = "https://github.com/smithjt6/LIBS_Viewer"
-Issues = "https://github.com/smithjt6/LIBS_Viewer/issues"
+Homepage = "https://github.com/smithjt6/ElementBench"
+Repository = "https://github.com/smithjt6/ElementBench"
+Issues = "https://github.com/smithjt6/ElementBench/issues"
 
 [project.scripts]
-libs-viewer = "libs_viewer.cli:main"
+elementbench = "elementbench.cli:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "libs_viewer.__version__" }
+version = { attr = "elementbench.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["libs_viewer*"]
+include = ["elementbench*"]
 
 [tool.setuptools.package-data]
-libs_viewer = ["docs/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
+elementbench = ["docs/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-filterwarnings = ["error::DeprecationWarning:libs_viewer.*"]
+filterwarnings = ["error::DeprecationWarning:elementbench.*"]

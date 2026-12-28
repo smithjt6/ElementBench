@@ -11,10 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import NIST_FIXTURES
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app, loopback_hosts
-from libs_viewer.api.security import StrictHostMiddleware
-from libs_viewer.core import JobCancelled, JobRunner, SessionStore
-from libs_viewer.nist import build as nist_build
+from elementbench.api import SESSION_TOKEN_HEADER, create_app, loopback_hosts
+from elementbench.api.security import StrictHostMiddleware
+from elementbench.core import JobCancelled, JobRunner, SessionStore
+from elementbench.nist import build as nist_build
 
 TOKEN = 'test-session-token-12345'
 TEST_HOST = '127.0.0.1:8765'
@@ -322,7 +322,7 @@ class TestNistRoutes:
 # --------------------------------------------------------------------------- #
 def test_non_api_packages_do_not_import_fastapi():
     code = (
-        "import sys, libs_viewer, libs_viewer.core, libs_viewer.nist, libs_viewer.libs\n"
+        "import sys, elementbench, elementbench.core, elementbench.nist, elementbench.libs\n"
         "bad = {'fastapi', 'uvicorn', 'starlette'} & set(sys.modules)\n"
         "assert not bad, bad\n"
     )

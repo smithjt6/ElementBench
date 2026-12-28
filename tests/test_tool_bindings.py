@@ -19,11 +19,11 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from conftest import NIST_FIXTURES, gaussian, write_tdms
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app
-from libs_viewer.core import MCP_MAX_TIER, SessionStore, ToolTier, cell_value, dataframe_to_table
-from libs_viewer.nist import build as nist_build
-from libs_viewer.nist.query import NISTDatabaseMissing
-from libs_viewer.tools import build_tool_registry
+from elementbench.api import SESSION_TOKEN_HEADER, create_app
+from elementbench.core import MCP_MAX_TIER, SessionStore, ToolTier, cell_value, dataframe_to_table
+from elementbench.nist import build as nist_build
+from elementbench.nist.query import NISTDatabaseMissing
+from elementbench.tools import build_tool_registry
 
 WL = np.round(np.arange(390.0, 420.0, 0.02), 4)
 CE_LINES = [395.2545, 399.9237, 418.6596]
@@ -102,7 +102,7 @@ class TestRegistryStructure:
         assert reg.get('nist.build', max_tier=ToolTier.USER_ONLY).tier == ToolTier.USER_ONLY
 
     def test_core_and_tool_bindings_obey_import_rule(self):
-        root = Path(__file__).parents[1] / 'src' / 'libs_viewer'
+        root = Path(__file__).parents[1] / 'src' / 'elementbench'
         for rel in ('core/tables.py', 'nist/tools.py', 'libs/tools.py', 'tools.py'):
             tree = ast.parse((root / rel).read_text(encoding='utf-8'))
             imported = set()
@@ -149,7 +149,7 @@ class TestWorkedExamples:
 
 
 # --------------------------------------------------------------------------- #
-# NIST tools (implement the TODOs in src/libs_viewer/nist/tools.py)
+# NIST tools (implement the TODOs in src/elementbench/nist/tools.py)
 # --------------------------------------------------------------------------- #
 class TestNISTTools:
     def test_nist_strong_lines(self, reg):
@@ -200,7 +200,7 @@ class TestNISTTools:
 
 
 # --------------------------------------------------------------------------- #
-# LIBS tools (implement the TODOs in src/libs_viewer/libs/tools.py)
+# LIBS tools (implement the TODOs in src/elementbench/libs/tools.py)
 # --------------------------------------------------------------------------- #
 class TestLIBSTools:
     def test_load_list_summary_peaks_and_unload(self, reg, study_folder, store):

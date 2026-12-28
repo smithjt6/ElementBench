@@ -1,11 +1,11 @@
-; Inno Setup 6 installer script for LIBS Viewer (Windows x64).
+; Inno Setup 6 installer script for ElementBench (Windows x64).
 ;
-; Builds a single clickable installer (`dist\LIBS_Viewer-<version>-Setup.exe`) that:
-;   - Defaults to a per-user install (`%LOCALAPPDATA%\Programs\LIBS Viewer`) with NO admin prompt
+; Builds a single clickable installer (`dist\ElementBench-<version>-Setup.exe`) that:
+;   - Defaults to a per-user install (`%LOCALAPPDATA%\Programs\ElementBench`) with NO admin prompt
 ;     required, while still allowing an admin to pick "Install for all users" if desired.
-;   - Uses custom LIBS Viewer dark-mode wizard banners & icons (`packaging\assets\*.bmp`).
+;   - Uses custom ElementBench dark-mode wizard banners & icons (`packaging\assets\*.bmp`).
 ;   - Lets the user pick their install folder, optional custom NIST database folder
-;     (stored in `HKCU\Environment\LIBS_VIEWER_DATA` if changed from default), and Desktop shortcut.
+;     (stored in `HKCU\Environment\ELEMENTBENCH_DATA` if changed from default), and Desktop shortcut.
 ;   - Preserves the local NIST database across upgrades and uninstalls.
 ;   - Registers a clean Windows uninstaller with our custom icon.
 ;
@@ -18,12 +18,12 @@
   #define AppVersion "0.2.0"
 #endif
 
-#define AppName "LIBS Viewer"
+#define AppName "ElementBench"
 #define AppPublisher "John Smith (University of Utah)"
-#define AppURL "https://github.com/smithjt6/LIBS_Viewer"
-#define AppExeName "LIBS_Viewer.exe"
+#define AppURL "https://github.com/smithjt6/ElementBench"
+#define AppExeName "ElementBench.exe"
 #define RepoRoot ".."
-#define DistDir "..\dist\LIBS_Viewer"
+#define DistDir "..\dist\ElementBench"
 
 [Setup]
 ; Stable GUID so future versions upgrade cleanly in-place instead of creating duplicate entries.
@@ -54,7 +54,7 @@ DisableDirPage=no
 DisableProgramGroupPage=auto
 
 ; Branding & compression.
-SetupIconFile={#RepoRoot}\src\libs_viewer\app\assets\icon.ico
+SetupIconFile={#RepoRoot}\src\elementbench\app\assets\icon.ico
 WizardImageFile=assets\wizard_banner.bmp
 WizardSmallImageFile=assets\wizard_small.bmp
 WizardImageStretch=no
@@ -65,14 +65,14 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 
-; Notify Windows if LIBS_VIEWER_DATA was set in HKCU\Environment.
+; Notify Windows if ELEMENTBENCH_DATA was set in HKCU\Environment.
 ChangesEnvironment=yes
 
-; Output location (`dist\LIBS_Viewer-<version>-Setup.exe`).
+; Output location (`dist\ElementBench-<version>-Setup.exe`).
 OutputDir={#RepoRoot}\dist
-OutputBaseFilename=LIBS_Viewer-{#AppVersion}-Setup
+OutputBaseFilename=ElementBench-{#AppVersion}-Setup
 
-; Gracefully ask to close LIBS_Viewer.exe if upgrading while the app is open.
+; Gracefully ask to close ElementBench.exe if upgrading while the app is open.
 CloseApplications=yes
 RestartApplications=no
 
@@ -87,13 +87,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
-; Bundle the entire PyInstaller --onedir output (`LIBS_Viewer.exe` + `_internal\`).
+; Bundle the entire PyInstaller --onedir output (`ElementBench.exe` + `_internal\`).
 Source: "{#DistDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
-; Only write LIBS_VIEWER_DATA when the user chooses a folder other than the default %LOCALAPPDATA%\libs_viewer.
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "LIBS_VIEWER_DATA"; ValueData: "{code:GetDataDir}"; Check: UseCustomDataDir
+; Only write ELEMENTBENCH_DATA when the user chooses a folder other than the default %LOCALAPPDATA%\elementbench.
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "ELEMENTBENCH_DATA"; ValueData: "{code:GetDataDir}"; Check: UseCustomDataDir
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"
@@ -112,16 +112,16 @@ procedure InitializeWizard;
 var
   ExistingEnv: String;
 begin
-  DefaultDataDir := ExpandConstant('{localappdata}\libs_viewer');
-  ExistingEnv := Trim(GetEnv('LIBS_VIEWER_DATA'));
+  DefaultDataDir := ExpandConstant('{localappdata}\elementbench');
+  ExistingEnv := Trim(GetEnv('ELEMENTBENCH_DATA'));
 
   DataDirPage := CreateInputDirPage(
     wpSelectDir,
     'NIST Database & Data Folder',
-    'Where should LIBS Viewer keep its local NIST atomic-line database?',
-    'Select the folder where LIBS Viewer will store nist_handbook.sqlite and its raw-page cache. ' +
+    'Where should ElementBench keep its local NIST atomic-line database?',
+    'Select the folder where ElementBench will store nist_handbook.sqlite and its raw-page cache. ' +
     'Leave the default unless you prefer another drive or shared folder.' + #13#10 + #13#10 +
-    'When you first open LIBS Viewer, a guided dialog will offer to build the NIST database for you.',
+    'When you first open ElementBench, a guided dialog will offer to build the NIST database for you.',
     False,
     ''
   );
@@ -168,7 +168,7 @@ begin
   PrevVer := GetInstalledVersion;
   if PrevVer <> '' then
     S := S + 'Existing installation detected:' + NewLine +
-         Space + 'Upgrading LIBS Viewer ' + PrevVer + ' -> {#AppVersion} (NIST database preserved)' +
+         Space + 'Upgrading ElementBench ' + PrevVer + ' -> {#AppVersion} (NIST database preserved)' +
          NewLine + NewLine;
   if MemoDirInfo <> '' then
     S := S + MemoDirInfo + NewLine + NewLine;
@@ -189,10 +189,10 @@ begin
     Exit;
 
   EnvVal := '';
-  if RegQueryStringValue(HKCU, 'Environment', 'LIBS_VIEWER_DATA', EnvVal) and (Trim(EnvVal) <> '') then
+  if RegQueryStringValue(HKCU, 'Environment', 'ELEMENTBENCH_DATA', EnvVal) and (Trim(EnvVal) <> '') then
     DataDir := RemoveBackslashUnlessRoot(Trim(EnvVal))
   else
-    DataDir := ExpandConstant('{localappdata}\libs_viewer');
+    DataDir := ExpandConstant('{localappdata}\elementbench');
 
   HasData :=
     FileExists(DataDir + '\nist_handbook.sqlite') or
@@ -206,7 +206,7 @@ begin
   if MsgBox(
     'Do you also want to remove the local NIST database and cached pages in:' + #13#10 +
     DataDir + #13#10 + #13#10 +
-    'Choose No if you plan to reinstall or upgrade LIBS Viewer later.',
+    'Choose No if you plan to reinstall or upgrade ElementBench later.',
     mbConfirmation,
     MB_YESNO or MB_DEFBUTTON2
   ) = IDYES then
@@ -218,6 +218,6 @@ begin
     { Only deletes DataDir itself if empty, so user files in a shared folder are never touched. }
     RemoveDir(DataDir);
     if EnvVal <> '' then
-      RegDeleteValue(HKCU, 'Environment', 'LIBS_VIEWER_DATA');
+      RegDeleteValue(HKCU, 'Environment', 'ELEMENTBENCH_DATA');
   end;
 end;
