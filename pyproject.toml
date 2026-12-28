@@ -51,7 +51,7 @@ where = ["src"]
 include = ["libs_viewer*"]
 
 [tool.setuptools.package-data]
-libs_viewer = ["app/static/*", "app/static/assets/*", "app/assets/*"]
+libs_viewer = ["docs/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

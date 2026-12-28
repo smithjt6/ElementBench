@@ -1,20 +1,25 @@
-'''Instrument-agnostic /api/core/... routes (status and background jobs).'''
+'''Instrument-agnostic /api/core/... routes (status, background jobs and user guides).'''
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterator
+from dataclasses import asdict
 from typing import Any, TypeVar
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
 from ... import __version__
+from ...core.docs import doc_info, list_docs, read_doc
 from ...core.jobs import TERMINAL_STATES, JobExpired, JobInfo, JobRunner
 from ...core.paths import data_dir, nist_cache_dir, nist_db_path
 from ...core.tools import MCP_MAX_TIER, ToolNamespace, ToolTier
 from ..schemas import (
     CoreStatusResponse,
+    DocListResponse,
+    DocResponse,
+    DocTopicInfo,
     JobListResponse,
     JobStatusResponse,
     PathsInfo,
@@ -138,6 +143,21 @@ def cancel_job(job_id: str, request: Request) -> JobStatusResponse:
     runner: JobRunner = request.app.state.runner
     _job_lookup(runner.cancel, job_id)
     return _job_response(_job_lookup(runner.status, job_id), runner, include_result=False)
+
+
+@router.get('/docs', response_model=DocListResponse)
+def list_doc_topics() -> DocListResponse:
+    '''Index of the bundled user guides, in reading order.'''
+    return DocListResponse(docs=[DocTopicInfo(**asdict(d)) for d in list_docs()])
+
+
+@router.get('/docs/{topic:path}', response_model=DocResponse)
+def get_doc(topic: str) -> DocResponse:
+    '''One user guide as Markdown. `topic` is an `id` from the index, e.g. `libs/loading_and_manifests`.'''
+    try:
+        return DocResponse(**asdict(doc_info(topic)), markdown=read_doc(topic))
+    except KeyError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f'No such guide: {topic}') from None
 
 
 @router.get('/tools', response_model=ToolListResponse)

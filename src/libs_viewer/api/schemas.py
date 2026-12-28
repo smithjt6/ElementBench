@@ -48,6 +48,21 @@ class CoreStatusResponse(BaseModel):
     session: SessionStatsResponse
 
 
+class DocTopicInfo(BaseModel):
+    id: str               # e.g. 'libs/loading_and_manifests'
+    section: str
+    title: str
+    summary: str
+
+
+class DocListResponse(BaseModel):
+    docs: list[DocTopicInfo]
+
+
+class DocResponse(DocTopicInfo):
+    markdown: str
+
+
 class JobStatusResponse(BaseModel):
     job_id: str
     kind: str

@@ -14,6 +14,7 @@ REPO_ROOT = Path(SPECPATH).resolve().parent
 APP_ROOT = REPO_ROOT / 'src' / 'libs_viewer' / 'app'
 STATIC_DIR = APP_ROOT / 'static'
 ASSETS_DIR = APP_ROOT / 'assets'
+DOCS_DIR = REPO_ROOT / 'src' / 'libs_viewer' / 'docs'
 ICON_PATH = ASSETS_DIR / 'icon.ico'
 SPLASH_PATH = ASSETS_DIR / 'splash.png'
 
@@ -25,6 +26,7 @@ if not (STATIC_DIR / 'index.html').is_file():
 datas = [
     (str(STATIC_DIR), 'libs_viewer/app/static'),
     (str(ASSETS_DIR), 'libs_viewer/app/assets'),
+    (str(DOCS_DIR), 'libs_viewer/docs'),
 ]
 binaries = []
 hiddenimports = [

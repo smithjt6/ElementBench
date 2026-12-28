@@ -351,6 +351,8 @@ src/libs_viewer/
     session.py          bounded in-memory SessionStore for API & desktop sessions
     jobs.py             background JobRunner with progress streaming & cancellation
     tools.py            typed tool registry (tiers 0-2 for MCP/API; tier 3 stays UI/CLI only)
+    docs.py             index and reader for the bundled user guides (docs/)
+  docs/                 user guides (Markdown), served at /api/core/docs
   nist/
     build.py            NIST Handbook database builder (tier 3)
     query.py            read-only line & atomic-data lookups, database status

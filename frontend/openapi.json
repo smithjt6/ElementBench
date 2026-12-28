@@ -374,6 +374,83 @@
         "title": "DatasetResponse",
         "type": "object"
       },
+      "DocListResponse": {
+        "properties": {
+          "docs": {
+            "items": {
+              "$ref": "#/components/schemas/DocTopicInfo"
+            },
+            "title": "Docs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "docs"
+        ],
+        "title": "DocListResponse",
+        "type": "object"
+      },
+      "DocResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "title",
+          "summary",
+          "markdown"
+        ],
+        "title": "DocResponse",
+        "type": "object"
+      },
+      "DocTopicInfo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "title",
+          "summary"
+        ],
+        "title": "DocTopicInfo",
+        "type": "object"
+      },
       "DraftManifestFillRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1840,6 +1917,81 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/core/docs": {
+      "get": {
+        "description": "Index of the bundled user guides, in reading order.",
+        "operationId": "list_doc_topics_api_core_docs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "summary": "List Doc Topics",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/docs/{topic}": {
+      "get": {
+        "description": "One user guide as Markdown. `topic` is an `id` from the index, e.g. `libs/loading_and_manifests`.",
+        "operationId": "get_doc_api_core_docs__topic__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "topic",
+            "required": true,
+            "schema": {
+              "title": "Topic",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "summary": "Get Doc",
+        "tags": [
+          "core"
+        ]
+      }
+    },
     "/api/core/jobs": {
       "get": {
         "description": "List all tracked background jobs in submission order.",

@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/core/docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Doc Topics
+         * @description Index of the bundled user guides, in reading order.
+         */
+        get: operations["list_doc_topics_api_core_docs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/docs/{topic}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Doc
+         * @description One user guide as Markdown. `topic` is an `id` from the index, e.g. `libs/loading_and_manifests`.
+         */
+        get: operations["get_doc_api_core_docs__topic__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/jobs": {
         parameters: {
             query?: never;
@@ -578,6 +618,35 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** DocListResponse */
+        DocListResponse: {
+            /** Docs */
+            docs: components["schemas"]["DocTopicInfo"][];
+        };
+        /** DocResponse */
+        DocResponse: {
+            /** Id */
+            id: string;
+            /** Markdown */
+            markdown: string;
+            /** Section */
+            section: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /** DocTopicInfo */
+        DocTopicInfo: {
+            /** Id */
+            id: string;
+            /** Section */
+            section: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
         /** DraftManifestFillRequest */
         DraftManifestFillRequest: {
             /**
@@ -1058,6 +1127,57 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_doc_topics_api_core_docs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocListResponse"];
+                };
+            };
+        };
+    };
+    get_doc_api_core_docs__topic__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_jobs_api_core_jobs_get: {
         parameters: {
             query?: never;
