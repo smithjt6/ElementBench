@@ -13,8 +13,19 @@ To add a guide, write the file and add its id to `TOPICS`, in reading order.
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 
-DOCS_DIR = Path(__file__).resolve().parent.parent / 'docs'
+
+def _resolve_docs_dir() -> Path:
+    meipass = getattr(sys, '_MEIPASS', None)
+    if meipass is not None:
+        frozen = Path(meipass) / 'libs_viewer' / 'docs'
+        if frozen.is_dir():
+            return frozen
+    return Path(__file__).resolve().parent.parent / 'docs'
+
+
+DOCS_DIR = _resolve_docs_dir()
 
 # '<section>/<file name without .md>', in reading order. `read_doc` serves only these ids, so a
 # topic taken from a URL can never reach any other file.

@@ -1014,3 +1014,73 @@ code {
   padding: 0.22rem 0.55rem;
   font-size: 0.78rem;
 }
+
+.help-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(560px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
+}
+
+.doc-content {
+  line-height: 1.6;
+}
+
+.doc-content h2 {
+  margin-top: 1.75rem;
+}
+
+.doc-content a {
+  color: var(--accent);
+}
+
+.doc-content table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+
+.doc-content th,
+.doc-content td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc-content pre {
+  padding: 0.75rem;
+  overflow-x: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.doc-content pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.doc-viewer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.doc-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}

@@ -7,12 +7,14 @@ import {
   encodeFileKey,
   fitFileBaseline,
   getDataset,
+  getDoc,
   getFileSpectrum,
   getFileSummary,
   getNistAtomicData,
   getNistStatus,
   getStudy,
   getStudySpectrum,
+  listDocs,
   loadDataset,
   startNistBuild,
   streamJobEvents,
@@ -365,5 +367,43 @@ describe('API client', () => {
     expect(unloaded.unloaded).toBe(true);
     expect(fetchSpy.mock.calls[5][0]).toBe('/api/libs/studies/st%2F1');
     expect(fetchSpy.mock.calls[5][1]?.method).toBe('DELETE');
+  });
+
+  it('fetches doc index and individual guide keeping slash separators intact', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            docs: [
+              {
+                id: 'libs/loading_and_manifests',
+                section: 'libs',
+                title: 'Loading data and manifests',
+                summary: 'How to load TDMS files.',
+              },
+            ],
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'libs/loading_and_manifests',
+            section: 'libs',
+            title: 'Loading data and manifests',
+            summary: 'How to load TDMS files.',
+            markdown: '# Loading data and manifests\n\nBody.',
+          }),
+        ),
+      );
+
+    const index = await listDocs();
+    expect(index.docs).toHaveLength(1);
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/core/docs');
+
+    const guide = await getDoc('libs/loading_and_manifests');
+    expect(guide.markdown).toContain('# Loading data and manifests');
+    expect(fetchSpy.mock.calls[1][0]).toBe('/api/core/docs/libs/loading_and_manifests');
   });
 });

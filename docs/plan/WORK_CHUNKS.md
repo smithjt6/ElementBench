@@ -173,6 +173,14 @@ mapped to the 5 overarching phases.
   - *Done when*: All chunks render in the UI Help drawer, pass a doc-index test, and `examples/`
     are updated and verified.
 
+- [ ] **Chunk 4.1b — LIBS math compendium**
+  - Add a Markdown reference for the math behind the analysis (e.g. per-shot scaling, SNIP / airPLS /
+    AsLS baselines, line and total areas, `R_direct` / `R_rel`, scatter), listed in `TOPICS` in
+    `core/docs.py` like the other guides. An ICP-MS compendium follows once ICP-MS analysis lands.
+  - Typeset equations in the UI (likely `remark-math` + `rehype-katex`, bundled so it works offline).
+  - Optional: a full-width Docs tab for longer reading, reusing the Help drawer's `DocViewer`.
+  - *Done when*: The compendium matches the code and its equations render in the app.
+
 - [ ] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
   - Add `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
     isotope tables, internal standard & drift correction plan).

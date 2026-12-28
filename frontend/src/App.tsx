@@ -22,6 +22,7 @@ import { LoadPage } from './pages/LoadPage';
 import { NistTablesPage } from './pages/NistTablesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StudyPage } from './pages/StudyPage';
+import { HelpDrawer } from './components/HelpDrawer';
 
 type Tab = 'load' | 'inspect' | 'study' | 'nist' | 'settings';
 
@@ -47,6 +48,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'settings', label: 'Settings' },
 ];
 
+const HELP_TOPICS: Record<Tab, string> = {
+  load: 'libs/loading_and_manifests',
+  inspect: 'libs/spectra_and_saturation',
+  study: 'libs/study_recipes_and_provenance',
+  nist: 'libs/nist_handbook_and_asd',
+  settings: 'libs/nist_handbook_and_asd', // Reusing this until settings has its own guide
+};
+
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('load');
   const [activeDataset, setActiveDataset] = useState<DatasetResponse | null>(null);
@@ -58,6 +67,7 @@ export function App() {
   const [nistStatus, setNistStatus] = useState<NISTStatusResponse | null>(null);
   const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
   const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
+  const [showHelp, setShowHelp] = useState<boolean>(false);
 
   const handleDatasetLoaded = useCallback((dataset: DatasetResponse | null) => {
     setActiveDataset(dataset);
@@ -129,6 +139,15 @@ export function App() {
         </div>
 
         <div className="topbar-right">
+          <button
+            type="button"
+            className="btn-secondary"
+            aria-expanded={showHelp}
+            onClick={() => setShowHelp((v) => !v)}
+            title={showHelp ? 'Close help' : 'Open help'}
+          >
+            Help
+          </button>
           {status ? (
             <span className="status-badge status-ok" title={`Data dir: ${status.paths.data_dir}`}>
               v{status.version} · {(status.session.total_estimated_bytes / 1e6).toFixed(1)} MB
@@ -192,6 +211,7 @@ export function App() {
           }}
         />
       )}
-    </div>
+      {showHelp && <HelpDrawer initialTopic={HELP_TOPICS[activeTab]} onClose={() => setShowHelp(false)} />}
+      </div>
   );
 }
