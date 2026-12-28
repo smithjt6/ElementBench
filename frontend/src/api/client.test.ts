@@ -3,6 +3,7 @@ import {
   ApiError,
   apiFetch,
   cancelJob,
+  checkForUpdate,
   downloadStudyZip,
   encodeFileKey,
   fitFileBaseline,
@@ -405,5 +406,24 @@ describe('API client', () => {
     const guide = await getDoc('libs/loading_and_manifests');
     expect(guide.markdown).toContain('# Loading data and manifests');
     expect(fetchSpy.mock.calls[1][0]).toBe('/api/core/docs/libs/loading_and_manifests');
+  });
+
+  it('calls GET /api/core/update-check for release update status', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          current_version: '0.3.0',
+          latest_version: '0.3.1',
+          update_available: true,
+          release_url: 'https://github.com/smithjt6/ElementBench/releases/latest',
+          release_notes_url: 'https://github.com/smithjt6/ElementBench/releases/tag/v0.3.1',
+          error: null,
+        }),
+      ),
+    );
+    const res = await checkForUpdate();
+    expect(res.update_available).toBe(true);
+    expect(res.latest_version).toBe('0.3.1');
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/core/update-check');
   });
 });

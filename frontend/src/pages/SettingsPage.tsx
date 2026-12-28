@@ -6,7 +6,12 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { cancelJob, listJobs, type CoreStatusResponse } from '../api/core';
+import {
+  cancelJob,
+  listJobs,
+  type CoreStatusResponse,
+  type UpdateCheckResponse,
+} from '../api/core';
 import { ApiError, streamJobEvents, type JobStatusResponse } from '../api/http';
 import { parseElementSymbols } from '../api/nistFilter';
 import { getNistStatus, startNistBuild, type NISTStatusResponse } from '../api/nist';
@@ -14,9 +19,16 @@ import { getNistStatus, startNistBuild, type NISTStatusResponse } from '../api/n
 interface SettingsPageProps {
   coreStatus: CoreStatusResponse | null;
   onRefreshStatus: () => void;
+  updateInfo: UpdateCheckResponse | null;
+  onCheckUpdates: () => Promise<UpdateCheckResponse | null>;
 }
 
-export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps) {
+export function SettingsPage({
+  coreStatus,
+  onRefreshStatus,
+  updateInfo,
+  onCheckUpdates,
+}: SettingsPageProps) {
   const [nistStatus, setNistStatus] = useState<NISTStatusResponse | null>(null);
   const [elementsText, setElementsText] = useState('');
   const [forceRefresh, setForceRefresh] = useState(false);
@@ -25,6 +37,7 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
   const [startingBuild, setStartingBuild] = useState(false);
   const [refreshingCore, setRefreshingCore] = useState(false);
   const [checkingNist, setCheckingNist] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -95,6 +108,15 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
     }
   }
 
+  async function handleCheckUpdates() {
+    setCheckingUpdate(true);
+    try {
+      await onCheckUpdates();
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
   async function handleStartBuild() {
     if (startingBuild || buildJob !== null) return;
     setError(null);
@@ -148,15 +170,62 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
             <h2>Local environment &amp; SessionStore</h2>
             {lastCheckedAt && <p className="muted">Last refreshed at {lastCheckedAt}</p>}
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={refreshingCore}
-            onClick={() => void handleRefreshCore()}
-          >
-            {refreshingCore ? 'Refreshing...' : 'Refresh'}
-          </button>
+          <div className="button-group">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdates()}
+            >
+              {checkingUpdate ? 'Checking...' : 'Check for updates'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={refreshingCore}
+              onClick={() => void handleRefreshCore()}
+            >
+              {refreshingCore ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
         </div>
+
+        {updateInfo && (
+          updateInfo.update_available ? (
+            <div className="alert alert-ok update-settings-row">
+              <span>
+                <strong>Update available:</strong> ElementBench v{updateInfo.latest_version} is
+                ready (installed: v{updateInfo.current_version}).
+              </span>
+              <div className="button-group">
+                <a
+                  href={updateInfo.release_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary btn-xs update-link"
+                >
+                  Download ↗
+                </a>
+                <a
+                  href={updateInfo.release_notes_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary btn-xs update-link"
+                >
+                  Release notes
+                </a>
+              </div>
+            </div>
+          ) : updateInfo.error ? (
+            <p className="muted">{updateInfo.error}</p>
+          ) : (
+            <p className="muted">
+              <span className="status-badge status-ok">Up to date</span> ElementBench v
+              {updateInfo.current_version}
+              {updateInfo.latest_version ? ` (latest GitHub release: v${updateInfo.latest_version})` : ''}.
+            </p>
+          )
+        )}
 
         {coreStatus ? (
           <div className="details-grid">

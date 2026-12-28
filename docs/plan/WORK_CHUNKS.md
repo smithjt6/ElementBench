@@ -207,16 +207,13 @@ mapped to the 5 overarching phases.
   - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
     full test suite + frontend build stay green.
 
-- [ ] **Chunk 5.2 — Rename decision, update checker, release audit & tag `v0.3.0`**
-  - Finalize any repo / package / server rename **before** MCP ships (so user MCP configs stay
-    stable).
-  - Add a non-blocking **in-app update checker** (Tier 3 / UI-only, never exposed to MCP): checks
-    GitHub Releases (`releases/latest`) with a short timeout (silently skipped offline), shows a
-    dismissible banner with a direct link to the latest release/installer when a newer tag exists,
-    and adds a **Check for updates** button + version status on the **Settings** page.
-  - Run full test suite + Windows `.exe` / `Setup.exe` smoke test, update `README.md` &
-    `CHANGELOG.md`, bump `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the installer & portable
-    zip on GitHub Releases.
+- [x] **Chunk 5.2 — Rename decision, update checker, release audit & tag `v0.3.0`**
+  - Renamed repo/package/CLI/app to **ElementBench** (`elementbench`) with backward-compatible
+    `core/paths.py` NIST DB fallback, `CITATION.cff`, and updated ElementBench splash art.
+  - Added non-blocking **in-app update checker** (`core/updates.py` + `GET /api/core/update-check`,
+    UI-only / never MCP) with a dismissible top banner and Settings **Check for updates** button.
+  - Updated `CHANGELOG.md`, bumped `__version__ = '0.3.0'` (`__init__.py` & `CITATION.cff`), and
+    verified full Python + frontend suites & `ElementBench-0.3.0-Setup.exe`.
   - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows installer and built-in update
     notifications for future versions.
 

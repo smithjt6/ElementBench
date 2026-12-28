@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  checkForUpdate,
   getCoreStatus,
   getNistStatus,
   type CoreStatusResponse,
@@ -15,6 +16,7 @@ import {
   type ManifestRow,
   type NISTStatusResponse,
   type StudyResponse,
+  type UpdateCheckResponse,
 } from './api/client';
 import { NistSetupModal } from './components/NistSetupModal';
 import { DocsPage } from './pages/DocsPage';
@@ -71,6 +73,8 @@ export function App() {
   const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
   const [setupDismissed, setSetupDismissed] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResponse | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState<boolean>(false);
 
   const handleDatasetLoaded = useCallback((dataset: DatasetResponse | null) => {
     setActiveDataset(dataset);
@@ -107,9 +111,20 @@ export function App() {
     }
   }, [setupDismissed]);
 
+  const runUpdateCheck = useCallback(async () => {
+    try {
+      const u = await checkForUpdate();
+      setUpdateInfo(u);
+      return u;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     void refreshStatus();
-  }, [refreshStatus]);
+    void runUpdateCheck();
+  }, [refreshStatus, runUpdateCheck]);
 
   return (
     <div className="app-shell">
@@ -166,6 +181,41 @@ export function App() {
         </div>
       </nav>
 
+      {updateInfo?.update_available && !updateDismissed && (
+        <div className="update-banner" role="status">
+          <span>
+            <strong>Update available:</strong> ElementBench v{updateInfo.latest_version} is out
+            (current: v{updateInfo.current_version}).
+          </span>
+          <div className="button-group">
+            <a
+              href={updateInfo.release_url}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-primary btn-xs update-link"
+            >
+              Download update ↗
+            </a>
+            <a
+              href={updateInfo.release_notes_url}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-secondary btn-xs update-link"
+            >
+              Release notes
+            </a>
+            <button
+              type="button"
+              className="btn-secondary btn-xs"
+              aria-label="Dismiss update notification"
+              onClick={() => setUpdateDismissed(true)}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
       <main className="main-content">
         {activeTab === 'load' && (
           <LoadPage
@@ -202,7 +252,12 @@ export function App() {
         )}
         {activeTab === 'docs' && <DocsPage />}
         {activeTab === 'settings' && (
-          <SettingsPage coreStatus={status} onRefreshStatus={() => void refreshStatus()} />
+          <SettingsPage
+            coreStatus={status}
+            onRefreshStatus={() => void refreshStatus()}
+            updateInfo={updateInfo}
+            onCheckUpdates={runUpdateCheck}
+          />
         )}
       </main>
       {showSetupModal && nistStatus && (

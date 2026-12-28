@@ -48,6 +48,15 @@ class CoreStatusResponse(BaseModel):
     session: SessionStatsResponse
 
 
+class UpdateCheckResponse(BaseModel):
+    current_version: str
+    latest_version: str | None = None
+    update_available: bool
+    release_url: str
+    release_notes_url: str
+    error: str | None = None
+
+
 class DocTopicInfo(BaseModel):
     id: str               # e.g. 'libs/loading_and_manifests'
     section: str

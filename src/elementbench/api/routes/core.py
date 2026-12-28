@@ -15,6 +15,7 @@ from ...core.docs import doc_info, list_docs, read_doc
 from ...core.jobs import TERMINAL_STATES, JobExpired, JobInfo, JobRunner
 from ...core.paths import data_dir, nist_cache_dir, nist_db_path
 from ...core.tools import MCP_MAX_TIER, ToolNamespace, ToolTier
+from ...core.updates import check_for_update
 from ..schemas import (
     CoreStatusResponse,
     DocListResponse,
@@ -25,6 +26,7 @@ from ..schemas import (
     PathsInfo,
     ToolListResponse,
     ToolSchemaInfo,
+    UpdateCheckResponse,
 )
 
 router = APIRouter(prefix='/core', tags=['core'])
@@ -76,6 +78,12 @@ def core_status(request: Request) -> CoreStatusResponse:
         ),
         session=request.app.state.store.stats(),
     )
+
+
+@router.get('/update-check', response_model=UpdateCheckResponse)
+def core_update_check() -> UpdateCheckResponse:
+    '''Check GitHub Releases for a newer ElementBench version (UI-only, fails softly offline).'''
+    return UpdateCheckResponse(**asdict(check_for_update(__version__)))
 
 
 @router.get('/jobs', response_model=JobListResponse)

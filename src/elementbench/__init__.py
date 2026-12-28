@@ -10,4 +10,4 @@ Subpackages:
     app    native pywebview desktop launcher (behind `[desktop]` extra)
 '''
 
-__version__ = '0.2.0'
+__version__ = '0.3.0'
