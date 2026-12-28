@@ -10,10 +10,10 @@ from contextlib import closing
 import numpy as np
 import pytest
 
-from libs_viewer import cli
-from libs_viewer.core import paths
-from libs_viewer.libs import select_lines
-from libs_viewer.nist import build, query
+from elementbench import cli
+from elementbench.core import paths
+from elementbench.libs import select_lines
+from elementbench.nist import build, query
 from conftest import gaussian
 
 def test_build_row_counts(nist_db):
@@ -76,7 +76,7 @@ def test_connection_is_read_only(nist_db):
 
 
 def test_missing_database(tmp_path):
-    with pytest.raises(query.NISTDatabaseMissing, match='libs-viewer nist build'):
+    with pytest.raises(query.NISTDatabaseMissing, match='elementbench nist build'):
         query.strong_lines('Ce', db_path=tmp_path / 'none.sqlite')
     assert query.database_info(tmp_path / 'none.sqlite') == {'path': str(tmp_path / 'none.sqlite'),
                                                              'exists': False}

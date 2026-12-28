@@ -1,6 +1,55 @@
 # Changelog
 
-All notable changes to `libs_viewer` are documented here.
+All notable changes to **ElementBench** (formerly `libs_viewer`) are documented here.
+
+## [0.3.0] - 2026-12-28
+
+Renamed from `LIBS_Viewer` / `libs_viewer` to **ElementBench** (`elementbench`) to reflect its
+multi-instrument roadmap (LIBS, ICP-MS, electrochemistry), and replaced the legacy Streamlit
+prototype with a native TypeScript/React + FastAPI desktop application and Windows installer.
+
+### Added
+- **Project rename & citation (`elementbench`)**:
+  - Renamed Python package, CLI (`elementbench`), desktop executable (`ElementBench.exe`), and
+    installer (`ElementBench-0.3.0-Setup.exe`); preserved automatic NIST database fallback from
+    existing `%LOCALAPPDATA%\libs_viewer` folders and backward-compatible `LIBSRecipe.from_settings()`.
+  - Added `CITATION.cff` (Citation File Format 1.2.0) and custom ElementBench icon & splash art.
+- **Typed `LIBSRecipe` & library inspection helpers (`elementbench.libs.recipe`, `inspect`)**:
+  - Versioned Pydantic `LIBSRecipe` schema shared by the UI, `settings.json`, FastAPI, and future MCP.
+  - Pure-library `select_spectra()`, `thin_minmax()`, `describe_file()`, and `baseline_methods_info()`.
+- **Local-only FastAPI API & core infrastructure (`elementbench.core`, `elementbench.api`)**:
+  - Bounded `SessionStore` with memory budgets and LRU eviction, cooperative background `JobRunner`
+    with NDJSON progress streaming & cancellation, and typed Tier 0–3 `ToolRegistry` (`core.tools`).
+  - Locked-down local FastAPI app (`StrictHostMiddleware`, required per-launch `X-Session-Token`,
+    zero CORS, binary Float32 spectrum frames, `/api/core`, `/api/nist`, `/api/libs`, and reserved
+    `/api/icpms/status`).
+- **Native TypeScript/React + `Plotly.js` WebGL desktop app (`frontend/`, `elementbench.app`)**:
+  - `elementbench app` native `pywebview` (Edge WebView2) window launching maximized with native OS
+    file/folder pickers, first-launch NIST Database setup modal, and modular stylesheets (`frontend/src/styles/`).
+  - Full 2-column desktop workspaces for **Inspect** (`Raw + Corrected` / `Corrected only` with
+    synced NIST markers, double-click autoscale, viewport-filling plots) and **Study** (exposed
+    `LIBSRecipe` knobs, All-temperatures overlay, and transparent **Line selection** inspector with
+    click-to-zoom peak verification).
+  - Interactive 18-column **Periodic Table & NIST Reference** browser (`GET /api/nist/atomic-data`).
+  - Bundled chunked Markdown guides (`elementbench.docs`) with offline KaTeX math rendering in both
+    a contextual **Help** drawer and dedicated **Docs** tab (LIBS guides, math compendium stub, and
+    ICP-MS roadmap).
+  - Lightweight non-blocking **in-app Update Checker** (`GET /api/core/update-check`, dismissible
+    banner + Settings **Check for updates** button; UI-only, fails softly offline).
+- **Standalone Windows Installer & CI (`packaging/`, `.github/workflows/`)**:
+  - PyInstaller `--onedir` desktop build with frameless live splash screen and Conda DLL resolution.
+  - Inno Setup 6 Windows installer (`ElementBench-0.3.0-Setup.exe`) with custom dark banners,
+    per-user install (no admin required), optional NIST data folder step, clean `_internal` upgrades,
+    upgrade detection, and safe optional NIST cleanup on uninstall.
+  - GitHub Actions workflows for frontend type-drift/tests (`frontend.yml`) and Windows installer +
+    portable zip releases (`desktop-windows.yml`).
+
+### Changed
+- Updated `examples/` notebooks and `examples/end_to_end_manifest.csv` to match `data/end_to_end`,
+  `LIBSRecipe`, `asls` baselines, and bundled user guides.
+
+### Removed
+- Retired the legacy Streamlit prototype (`src/ui/`, `tests/test_ui_*.py`, and `[ui]` extra).
 
 ## [0.2.0] - 2026-12-23
 

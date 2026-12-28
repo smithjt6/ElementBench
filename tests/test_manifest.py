@@ -10,9 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from libs_viewer.core.manifest import (clean_manifest, draft_manifest, labelled_rows, manifest_csv,
+from elementbench.core.manifest import (clean_manifest, draft_manifest, labelled_rows, manifest_csv,
                                        missing_labels)
-from libs_viewer.libs import LoadLIBSData, guess_labels, run_study, study_plan
+from elementbench.libs import LoadLIBSData, guess_labels, run_study, study_plan
 from conftest import gaussian, write_tdms
 
 WL = np.round(np.arange(390.0, 420.0, 0.02), 4)

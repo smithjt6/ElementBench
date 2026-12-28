@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feats]
   pull_request:
   workflow_dispatch:
 
@@ -31,10 +31,10 @@ jobs:
       - name: Install package and dev dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,api]"
 
       - name: CLI smoke check
-        run: libs-viewer --help
+        run: elementbench --help
 
       - name: Run pytest
         run: python -m pytest -v
