@@ -158,7 +158,7 @@ mapped to the 5 overarching phases.
 ## Phase 4 — Chunked Documentation (LIBS + ICP-MS Placeholders)
 *Branch: `docs/chunked-guides`*
 
-- [ ] **Chunk 4.1 — LIBS chunked Markdown guides (`src/libs_viewer/docs/libs/`)**
+- [x] **Chunk 4.1 — LIBS chunked Markdown guides (`src/libs_viewer/docs/libs/`)**
   - Write focused, self-contained Markdown chunks:
     - `loading_and_manifests.md`
     - `spectra_and_saturation.md`
@@ -173,13 +173,16 @@ mapped to the 5 overarching phases.
   - *Done when*: All chunks render in the UI Help drawer, pass a doc-index test, and `examples/`
     are updated and verified.
 
-- [ ] **Chunk 4.1b — LIBS math compendium**
+- [ ] **Chunk 4.1b — LIBS math compendium & dedicated Docs tab**
   - Add a Markdown reference for the math behind the analysis (e.g. per-shot scaling, SNIP / airPLS /
     AsLS baselines, line and total areas, `R_direct` / `R_rel`, scatter), listed in `TOPICS` in
     `core/docs.py` like the other guides. An ICP-MS compendium follows once ICP-MS analysis lands.
-  - Typeset equations in the UI (likely `remark-math` + `rehype-katex`, bundled so it works offline).
-  - Optional: a full-width Docs tab for longer reading, reusing the Help drawer's `DocViewer`.
-  - *Done when*: The compendium matches the code and its equations render in the app.
+  - Typeset equations in the UI (`remark-math` + `rehype-katex`, bundled so it works offline).
+  - Add a dedicated full-width **Docs** tab (separate sections for LIBS and ICP-MS) covering the
+    math, physical concepts, API reference, and embedded code examples (while keeping `examples/`
+    notebooks in the repo as well), reusing `DocViewer`.
+  - *Done when*: The compendium matches the code and its equations render cleanly in both the Help
+    drawer and the full-width Docs tab.
 
 - [ ] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
   - Add `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
@@ -202,12 +205,18 @@ mapped to the 5 overarching phases.
   - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
     full test suite + frontend build stay green.
 
-- [ ] **Chunk 5.2 — Rename decision, release audit & tag `v0.3.0`**
+- [ ] **Chunk 5.2 — Rename decision, update checker, release audit & tag `v0.3.0`**
   - Finalize any repo / package / server rename **before** MCP ships (so user MCP configs stay
     stable).
-  - Run full test suite + Windows `.exe` smoke test, update `README.md` & `CHANGELOG.md`, bump
-    `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the `.exe` release bundle on GitHub.
-  - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows launcher.
+  - Add a non-blocking **in-app update checker** (Tier 3 / UI-only, never exposed to MCP): checks
+    GitHub Releases (`releases/latest`) with a short timeout (silently skipped offline), shows a
+    dismissible banner with a direct link to the latest release/installer when a newer tag exists,
+    and adds a **Check for updates** button + version status on the **Settings** page.
+  - Run full test suite + Windows `.exe` / `Setup.exe` smoke test, update `README.md` &
+    `CHANGELOG.md`, bump `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the installer & portable
+    zip on GitHub Releases.
+  - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows installer and built-in update
+    notifications for future versions.
 
 - [ ] **Chunk 5.3 — Next-milestone check-in (Post-`v0.3.0`)**
   - Choose next branch from the independent follow-ons:
