@@ -1,7 +1,7 @@
 /**
  * Pure parser and classifier for `StudyResponse.line_tables[element]` (TableResponse).
  *
- * `libs_viewer.libs.lines.select_lines()` returns one row per NIST candidate line with a
+ * `elementbench.libs.lines.select_lines()` returns one row per NIST candidate line with a
  * `status` string explaining whether it was `'picked'` or which screening check rejected it.
  */
 

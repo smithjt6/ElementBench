@@ -115,7 +115,7 @@ export function App() {
     <div className="app-shell">
       <nav className="topbar">
         <div className="topbar-left">
-          <span className="brand">LIBS Viewer</span>
+          <span className="brand">ElementBench</span>
           <div className="instrument-switcher" aria-label="Instrument">
             <button type="button" className="pill pill-active">
               LIBS

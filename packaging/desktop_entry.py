@@ -1,8 +1,8 @@
-'''PyInstaller entrypoint for the standalone LIBS Viewer desktop application.
+'''PyInstaller entrypoint for the standalone ElementBench desktop application.
 
 Calls `multiprocessing.freeze_support()` before importing heavy libraries so worker pools
 work cleanly in frozen Windows executables, and logs unexpected startup crashes to
-`%LOCALAPPDATA%\\libs_viewer\\desktop.log` (with a native message box on Windows) since
+`%LOCALAPPDATA%\\elementbench\\desktop.log` (with a native message box on Windows) since
 the `.exe` runs with `console=False`.
 '''
 
@@ -39,7 +39,7 @@ def _report_fatal_error(exc: BaseException) -> None:
     tb = traceback.format_exc()
     log_hint = ''
     try:
-        from libs_viewer.core.paths import data_dir
+        from elementbench.core.paths import data_dir
 
         log_dir = data_dir()
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -53,8 +53,8 @@ def _report_fatal_error(exc: BaseException) -> None:
         try:
             ctypes.windll.user32.MessageBoxW(
                 0,
-                f'LIBS Viewer failed to start:\n\n{exc}{log_hint}',
-                'LIBS Viewer — Startup Error',
+                f'ElementBench failed to start:\n\n{exc}{log_hint}',
+                'ElementBench — Startup Error',
                 0x10,  # MB_ICONERROR
             )
         except Exception:
@@ -68,7 +68,7 @@ def main() -> None:
     debug = '--debug' in sys.argv
     _update_splash('Loading spectroscopy engine...')
     try:
-        from libs_viewer.app.launcher import launch
+        from elementbench.app.launcher import launch
 
         launch(debug=debug)
     except Exception as exc:

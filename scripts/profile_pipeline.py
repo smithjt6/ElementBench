@@ -1,6 +1,6 @@
 """Time the main stages on real data, to find bottlenecks. Dev tool, not part of the package.
 
-Usage (from the repo root, in the libs_viewer env):
+Usage (from the repo root, in the elementbench env):
 
     python scripts/profile_pipeline.py data/libs_data/Conference_Data
     python scripts/profile_pipeline.py DATA_FOLDER --manifest M.csv --study   # also run_study
@@ -20,11 +20,11 @@ import pstats
 import time
 from pathlib import Path
 
-from libs_viewer.core.jobs import JobRunner
-from libs_viewer.core.session import SessionStore, estimate_nbytes
-from libs_viewer.libs import LoadLIBSData, detect_peaks, global_baseline
-from libs_viewer.libs.inspect import describe_file, select_spectra, thin_minmax
-from libs_viewer.nist import query as nist_query
+from elementbench.core.jobs import JobRunner
+from elementbench.core.session import SessionStore, estimate_nbytes
+from elementbench.libs import LoadLIBSData, detect_peaks, global_baseline
+from elementbench.libs.inspect import describe_file, select_spectra, thin_minmax
+from elementbench.nist import query as nist_query
 
 
 def timed(label: str, fn, *args, **kwargs):
@@ -59,7 +59,7 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("global_baseline (airpls)", global_baseline, wl, mean_y, method="airpls")
         timed("detect_peaks", detect_peaks, wl, mean_y)
         try:
-            from libs_viewer.api.binary import encode_float32_frame, thin_series
+            from elementbench.api.binary import encode_float32_frame, thin_series
         except ImportError:
             print("  (binary frames skipped: needs the `api` extra)")
         else:
@@ -75,8 +75,8 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("nist.strong_lines (Ce)", nist_query.strong_lines, "Ce")
 
     # Tool registry binding & schema export (Chunk 2.5)
-    from libs_viewer.core.tools import ToolTier
-    from libs_viewer.tools import build_tool_registry
+    from elementbench.core.tools import ToolTier
+    from elementbench.tools import build_tool_registry
     reg = timed("build_tool_registry", build_tool_registry, store=store)
     timed("registry.schemas (all)", reg.schemas, max_tier=ToolTier.USER_ONLY)
     if len(data) > 0:
@@ -88,7 +88,7 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
     if study:
         if manifest is None:
             raise SystemExit("--study needs --manifest")
-        from libs_viewer.libs import run_study
+        from elementbench.libs import run_study
         with JobRunner(max_workers=1) as runner:
             def _study_job(progress, cancel):
                 res = run_study(folder, manifest=manifest, progress=progress, cancel_event=cancel)

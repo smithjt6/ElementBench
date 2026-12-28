@@ -23,12 +23,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import gaussian, write_tdms
-from libs_viewer.api import SESSION_TOKEN_HEADER, create_app
-from libs_viewer.api.binary import decode_float32_frame, encode_float32_frame, thin_series
-from libs_viewer.api.cache import BaselineCache, BaselineKey
-from libs_viewer.api.routes import libs as libs_routes
-from libs_viewer.core import JobRunner, SessionStore
-from libs_viewer.libs import (BASELINES, LIBSFile, baseline_methods_info, describe_file,
+from elementbench.api import SESSION_TOKEN_HEADER, create_app
+from elementbench.api.binary import decode_float32_frame, encode_float32_frame, thin_series
+from elementbench.api.cache import BaselineCache, BaselineKey
+from elementbench.api.routes import libs as libs_routes
+from elementbench.core import JobRunner, SessionStore
+from elementbench.libs import (BASELINES, LIBSFile, baseline_methods_info, describe_file,
                               global_baseline, select_spectra)
 
 TOKEN = 'libs-api-token'

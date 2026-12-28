@@ -47,16 +47,16 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-      - name: Build LIBS_Viewer.exe, portable zip, and Setup.exe installer
+      - name: Build ElementBench.exe, portable zip, and Setup.exe installer
         run: python scripts/build_exe.py --zip --installer
 
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: libs-viewer-windows-x64
+          name: elementbench-windows-x64
           path: |
-            dist/LIBS_Viewer-*-Setup.exe
-            dist/LIBS_Viewer-*-windows-x64.zip
+            dist/ElementBench-*-Setup.exe
+            dist/ElementBench-*-windows-x64.zip
           if-no-files-found: error
 
       - name: Attach installers to GitHub Release (on version tags)
@@ -64,5 +64,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/LIBS_Viewer-*-Setup.exe
-            dist/LIBS_Viewer-*-windows-x64.zip
+            dist/ElementBench-*-Setup.exe
+            dist/ElementBench-*-windows-x64.zip

@@ -1,6 +1,6 @@
 """Write the API's OpenAPI schema as JSON, for `openapi-typescript`. Dev tool, not in the package.
 
-Usage (from the repo root, in the libs_viewer env):
+Usage (from the repo root, in the elementbench env):
 
     python scripts/export_openapi.py openapi.json
     python scripts/export_openapi.py                 # to stdout
@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from libs_viewer.api import create_app
+from elementbench.api import create_app
 
 
 def openapi_json() -> str:

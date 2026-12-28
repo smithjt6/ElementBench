@@ -118,7 +118,7 @@ export function InspectPage({
       .catch((err) => {
         setNistElements([]);
         setNistUnavailable(
-          err instanceof ApiError ? err.detail : 'NIST DB unavailable (`libs-viewer nist build`).',
+          err instanceof ApiError ? err.detail : 'NIST DB unavailable (`elementbench nist build`).',
         );
       });
   }, []);

@@ -24,9 +24,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from libs_viewer.core import session as session_mod
-from libs_viewer.core.session import SessionStore, estimate_nbytes
-from libs_viewer.libs.loading import LoadLIBSData
+from elementbench.core import session as session_mod
+from elementbench.core.session import SessionStore, estimate_nbytes
+from elementbench.libs.loading import LoadLIBSData
 
 
 def blob(n: int) -> np.ndarray:

@@ -161,7 +161,7 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
         {coreStatus ? (
           <div className="details-grid">
             <div>
-              <strong>libs_viewer version:</strong> <code>{coreStatus.version}</code>
+              <strong>elementbench version:</strong> <code>{coreStatus.version}</code>
             </div>
             <div>
               <strong>Data folder:</strong> <code>{coreStatus.paths.data_dir}</code>

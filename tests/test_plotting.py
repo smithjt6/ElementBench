@@ -5,7 +5,7 @@ from matplotlib.figure import Figure
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 
-from libs_viewer.libs.plotting import plot_spectrum, to_nm  # noqa: E402
+from elementbench.libs.plotting import plot_spectrum, to_nm  # noqa: E402
 from conftest import WL, synth_spectrum  # noqa: E402
 
 

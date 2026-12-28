@@ -16,7 +16,7 @@ export type UnloadResponse = components['schemas']['UnloadResponse'];
 
 declare global {
   interface Window {
-    __LIBS_VIEWER_TOKEN__?: string;
+    __ELEMENTBENCH_TOKEN__?: string;
   }
 }
 
@@ -33,7 +33,7 @@ export class ApiError extends Error {
 }
 
 export function getSessionToken(): string {
-  const injected = typeof window !== 'undefined' ? window.__LIBS_VIEWER_TOKEN__ : undefined;
+  const injected = typeof window !== 'undefined' ? window.__ELEMENTBENCH_TOKEN__ : undefined;
   return injected ?? import.meta.env.VITE_SESSION_TOKEN ?? '';
 }
 

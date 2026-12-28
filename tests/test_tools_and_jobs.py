@@ -10,7 +10,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from conftest import gaussian, write_tdms
-from libs_viewer.core import (
+from elementbench.core import (
     MCP_MAX_TIER,
     JobCancelled,
     JobRunner,
@@ -18,9 +18,9 @@ from libs_viewer.core import (
     ToolRegistry,
     ToolTier,
 )
-from libs_viewer.core import jobs as jobs_mod
-from libs_viewer.core import tools as tools_mod
-from libs_viewer.libs import StudyCancelled, StudyResult, run_study
+from elementbench.core import jobs as jobs_mod
+from elementbench.core import tools as tools_mod
+from elementbench.libs import StudyCancelled, StudyResult, run_study
 
 WL = np.round(np.arange(390.0, 420.0, 0.02), 4)
 CE_LINES = [395.2545, 399.9237, 418.6596]

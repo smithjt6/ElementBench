@@ -1,6 +1,6 @@
 """Run the local FastAPI backend for Vite frontend development.
 
-Usage (from the repo root, in the libs_viewer env):
+Usage (from the repo root, in the elementbench env):
 
     python scripts/dev_api.py
     python scripts/dev_api.py --docs --reload    # interactive docs at /docs, restart on edits
@@ -23,8 +23,8 @@ from pathlib import Path
 
 import uvicorn
 
-import libs_viewer
-from libs_viewer.api import create_app
+import elementbench
+from elementbench.api import create_app
 
 
 def reload_app():
@@ -53,7 +53,7 @@ def main() -> None:
         os.environ["LIBS_DEV_API_PORT"] = str(args.port)
         os.environ["LIBS_DEV_API_DOCS"] = "1" if args.docs else "0"
         uvicorn.run("dev_api:reload_app", factory=True, app_dir=str(Path(__file__).parent),
-                    reload=True, reload_dirs=[str(Path(libs_viewer.__file__).parent)],
+                    reload=True, reload_dirs=[str(Path(elementbench.__file__).parent)],
                     host="127.0.0.1", port=args.port, log_level="info")
         return
 

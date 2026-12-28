@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from nptdms import ChannelObject, TdmsWriter
 
-from libs_viewer.libs import (LayoutWarning, LIBSFile, LoadLIBSData, SettingsWarning, location_spectra,
+from elementbench.libs import (LayoutWarning, LIBSFile, LoadLIBSData, SettingsWarning, location_spectra,
                               per_shot_columns, per_shot_spectrum, temperature_from_name)
 from conftest import WL, synth_spectrum, write_tdms
 

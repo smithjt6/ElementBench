@@ -1,5 +1,5 @@
 /**
- * Browser-side decoder for the binary Float32 frames produced by `libs_viewer/api/binary.py`.
+ * Browser-side decoder for the binary Float32 frames produced by `elementbench/api/binary.py`.
  *
  * Wire format (all little-endian):
  *   [uint32 header_len][UTF-8 JSON header padded to 4 bytes][wl float32 x n][series 0 x n]...

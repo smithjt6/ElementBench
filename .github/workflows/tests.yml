@@ -34,7 +34,7 @@ jobs:
           python -m pip install -e ".[dev,api]"
 
       - name: CLI smoke check
-        run: libs-viewer --help
+        run: elementbench --help
 
       - name: Run pytest
         run: python -m pytest -v

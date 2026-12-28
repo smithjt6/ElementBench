@@ -94,7 +94,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
         <div className="modal-header">
           <img src="/favicon.png" alt="" className="modal-icon" />
           <div>
-            <h2 id="nist-setup-title">Welcome to LIBS Viewer</h2>
+            <h2 id="nist-setup-title">Welcome to ElementBench</h2>
             <p className="muted">One-time setup: local NIST atomic-line database</p>
           </div>
         </div>
@@ -168,7 +168,7 @@ export function NistSetupModal({ nistStatus, onBuilt, onDismiss }: NistSetupModa
         <div className="modal-actions">
           {doneMessage ? (
             <button type="button" className="btn-primary" onClick={onDismiss}>
-              Start using LIBS Viewer
+              Start using ElementBench
             </button>
           ) : isRunning ? (
             <button type="button" className="btn-secondary" onClick={() => void handleCancelBuild()}>

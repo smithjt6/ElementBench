@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from libs_viewer.libs.metrics import EDGE_PTS, detect_peaks
-from libs_viewer.libs import (LIBSFile, TOTAL, TOTAL_EXCL, RatioWarning, saturated_share,
+from elementbench.libs.metrics import EDGE_PTS, detect_peaks
+from elementbench.libs import (LIBSFile, TOTAL, TOTAL_EXCL, RatioWarning, saturated_share,
                               analyze_sample, areas_table,
                               integrate_local_peak, line_window, line_windows, location_spectra,
                               peak_bounds,
