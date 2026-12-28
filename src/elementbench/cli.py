@@ -56,6 +56,7 @@ def _cmd_analyze(args):
 def _cmd_app(args):
     try:
         from .app.launcher import launch
+        launch(port=args.port, static_dir=args.static_dir, debug=args.debug)
     except ImportError as e:
         print(
             f'error: desktop app dependencies missing ({e}). '
@@ -63,8 +64,6 @@ def _cmd_app(args):
             file=sys.stderr,
         )
         return 2
-    try:
-        launch(port=args.port, static_dir=args.static_dir, debug=args.debug)
     except (FileNotFoundError, RuntimeError, NotImplementedError) as e:
         print(f'error: {e}', file=sys.stderr)
         return 2

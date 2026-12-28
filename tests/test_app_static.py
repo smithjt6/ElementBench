@@ -78,6 +78,19 @@ class TestBundledStaticFrontend:
 
 
 class TestDesktopLauncher:
+    def test_launcher_helpers_import_without_pywebview(self):
+        code = (
+            "import sys\n"
+            "sys.modules['webview'] = None\n"
+            "from elementbench.app.launcher import (\n"
+            "    DesktopBridge, find_free_port, resolve_icon_path, resolve_static_dir\n"
+            ")\n"
+            "assert isinstance(find_free_port(), int)\n"
+            "assert DesktopBridge('tok').get_session_token() == 'tok'\n"
+        )
+        proc = subprocess.run([sys.executable, '-I', '-c', code], capture_output=True, text=True)
+        assert proc.returncode == 0, proc.stderr
+
     def test_find_free_port_returns_valid_ephemeral_port(self):
         from elementbench.app.launcher import find_free_port
 

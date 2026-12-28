@@ -27,10 +27,14 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-import uvicorn
-import webview
-
 from ..api import SESSION_TOKEN_HEADER, create_app, generate_session_token
+
+
+def _import_webview():
+    '''Import `pywebview` on demand so pure-Python launcher helpers work without `[desktop]`.'''
+    import webview
+
+    return webview
 
 # File-picker filter syntax for pywebview 6 (`Description (*.ext1;*.ext2)`).
 LIBS_FILE_TYPES: tuple[str, ...] = (
@@ -151,6 +155,7 @@ class DesktopBridge:
         if self._window is None:
             return None
 
+        webview = _import_webview()
         result = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=False,
@@ -164,6 +169,7 @@ class DesktopBridge:
         if self._window is None:
             return None
 
+        webview = _import_webview()
         result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
 
         return str(result[0]) if result else None
@@ -192,6 +198,9 @@ def launch(
     debug: bool = False,
 ) -> None:
     '''Start the local FastAPI server on a background thread and open the native desktop window.'''
+    import uvicorn
+
+    webview = _import_webview()
     _update_splash('Starting local API server...')
     resolved_static = resolve_static_dir(static_dir)
     active_port = port if port is not None else find_free_port()
