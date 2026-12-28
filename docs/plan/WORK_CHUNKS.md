@@ -195,12 +195,15 @@ mapped to the 5 overarching phases.
 ## Phase 5 — Refactor Pass, Version Tag (`v0.3.0`), Rename Check & Next Milestones
 *Branch: `main`*
 
-- [ ] **Chunk 5.1 — Codebase consolidation & structure refactor** *(sub-branch `refactor/cleanup` off `feats`)*
-  - Review module boundaries across `core/`, `libs/`, `nist/`, `api/`, and `frontend/` to clean up
-    scattered helpers, tighten public exports (`__init__.py`), remove dead code, and make imports
-    and responsibilities consistent before locking in `v0.3.0` and MCP.
-  - Keep frontend CSS tokens/theming clean and modular so ICP-MS styling can be customized hands-on
-    on its own theme/tab once the ICP-MS section lands.
+- [x] **Chunk 5.1 — Codebase consolidation & structure refactor** *(sub-branch `refactor/cleanup` off `feats`)*
+  - Split monolithic `frontend/src/styles.css` into 10 modular element/feature stylesheets under
+    `frontend/src/styles/` (`tokens.css` with ICP-MS theme hook, `layout.css`, `buttons.css`,
+    `forms.css`, `alerts.css`, `tables.css`, `plots.css`, `modals.css`, `periodic-table.css`,
+    `docs.css`).
+  - Deduplicated element-symbol parsing (`parseElementSymbols` in `nistFilter.ts`, shared by
+    `SettingsPage`, `NistSetupModal`, and `StudyPage`), tightened `core/__init__.py` exports and
+    top-level docstrings, cleaned stale Streamlit references, and added `libs_viewer.icpms` to the
+    import-boundary check.
   - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
     full test suite + frontend build stay green.
 

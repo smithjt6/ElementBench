@@ -7,6 +7,25 @@
 
 import type { ManifestRow, NISTLineRecord } from './client';
 
+/**
+ * Parse a comma- or whitespace-separated list of element symbols into Title Case
+ * (e.g. `"ce, GD  fe"` -> `['Ce', 'Gd', 'Fe']`), deduplicating while preserving order.
+ */
+export function parseElementSymbols(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[\s,]+/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const norm = trimmed[0].toUpperCase() + trimmed.slice(1).toLowerCase();
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      out.push(norm);
+    }
+  }
+  return out;
+}
+
 export interface FilteredNistResult {
   /** Top N lines across the file's FULL wavelength range — saved to the Study recipe. */
   recipeLines: Record<string, NISTLineRecord[]>;

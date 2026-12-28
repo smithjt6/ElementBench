@@ -1,5 +1,5 @@
 /**
- * Multi-panel Plotly.js ratio figure mirroring `src/ui/study_figures.py::ratio_figure`:
+ * Multi-panel Plotly.js ratio figure:
  * one subplot per sample showing each line's R_rel and the total's R_direct (grey dashed)
  * against temperature, relative to the study's reference temperature.
  */

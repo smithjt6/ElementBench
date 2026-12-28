@@ -8,12 +8,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { cancelJob, listJobs, type CoreStatusResponse } from '../api/core';
 import { ApiError, streamJobEvents, type JobStatusResponse } from '../api/http';
+import { parseElementSymbols } from '../api/nistFilter';
 import { getNistStatus, startNistBuild, type NISTStatusResponse } from '../api/nist';
-
-function normalizeSymbol(raw: string): string {
-  const t = raw.trim();
-  return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : '';
-}
 
 interface SettingsPageProps {
   coreStatus: CoreStatusResponse | null;
@@ -105,12 +101,8 @@ export function SettingsPage({ coreStatus, onRefreshStatus }: SettingsPageProps)
     setNotice(null);
     setStartingBuild(true);
 
-    const parsedElements = elementsText.trim()
-      ? elementsText
-          .split(/[\s,]+/)
-          .map(normalizeSymbol)
-          .filter(Boolean)
-      : null;
+    const parsed = parseElementSymbols(elementsText);
+    const parsedElements = parsed.length > 0 ? parsed : null;
 
     try {
       const submitted = await startNistBuild({

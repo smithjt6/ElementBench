@@ -56,7 +56,7 @@ export function NistTablesPage({ onNavigateToSettings }: NistTablesPageProps) {
         if (!cancelled) setAtomicRecords(res.records);
       })
       .catch((err) => {
-        // Non-fatal if getNistAtomicData TODO isn't implemented yet or DB is missing
+        // Non-fatal if the NIST DB hasn't been built yet
         console.warn('Could not load atomic_data:', err);
       });
 

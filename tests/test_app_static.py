@@ -69,7 +69,8 @@ class TestBundledStaticFrontend:
 
     def test_non_app_packages_do_not_import_webview(self):
         code = (
-            "import sys, libs_viewer, libs_viewer.core, libs_viewer.nist, libs_viewer.libs, libs_viewer.api\n"
+            "import sys, libs_viewer, libs_viewer.core, libs_viewer.nist, libs_viewer.libs, "
+            "libs_viewer.icpms, libs_viewer.api\n"
             "assert 'webview' not in sys.modules\n"
         )
         proc = subprocess.run([sys.executable, '-I', '-c', code], capture_output=True, text=True)

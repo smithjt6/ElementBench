@@ -3,6 +3,7 @@ import {
   filterNistLines,
   findMissingManifestLabels,
   manifestRowsToCsv,
+  parseElementSymbols,
   toRecipeLinesMap,
 } from './nistFilter';
 import type { NISTLineRecord } from './client';
@@ -73,5 +74,10 @@ describe('nistFilter', () => {
     expect(csv).toBe(
       'file,element,sample,temperature\nCe/1_wt%/Ce1_300C.tdms,Ce,"Ce 1, wt%",300\n',
     );
+  });
+
+  it('normalizes and deduplicates element symbol lists cleanly', () => {
+    expect(parseElementSymbols('ce, GD  fe, Ce  ')).toEqual(['Ce', 'Gd', 'Fe']);
+    expect(parseElementSymbols('  ,  ')).toEqual([]);
   });
 });

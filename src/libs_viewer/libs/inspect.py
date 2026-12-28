@@ -179,7 +179,7 @@ def baseline_methods_info() -> list[dict[str, Any]]:
     '''
     JSON-serializable metadata for every baseline method registered in `BASELINES`.
 
-    Drives dynamic baseline parameter controls in both Streamlit and the TypeScript UI.
+    Drives dynamic baseline parameter controls in the desktop UI and API.
     '''
     methods = []
     for bm in BASELINES.values():

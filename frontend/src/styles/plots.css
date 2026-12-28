@@ -1,0 +1,51 @@
+/* Interactive Plotly.js spectrum & ratio plot containers and headers */
+
+.plot-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.plot-header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.plot-header-title h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plot-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.plot-container {
+  width: 100%;
+  min-height: 520px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.plot-placeholder {
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+}
+
+.plot-container-ratio {
+  min-height: 430px;
+}
