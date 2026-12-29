@@ -12,7 +12,7 @@
 
 import argparse
 import sys
-
+from pathlib import Path
 from .core import paths
 from .nist import build, query
 
@@ -90,6 +90,20 @@ def _cmd_nist_status(args):
         print(f'  {table:20s} {n:>8,} rows')
     return 0
 
+def _cmd_mcp(args):
+    try:
+        from .mcp.server import run_stdio
+    except ImportError as e:
+        print(
+            f'error: MCP server dependencies missing ({e}). '
+            'Install with: pip install "elementbench[mcp]"',
+            file=sys.stderr,
+        )
+        return 2
+    roots = [Path(p) for p in (args.data_dir, args.output_dir) if p]
+    run_stdio(db_path=args.db, allowed_roots=roots)
+    return 0
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='elementbench', description='ElementBench tools.')
@@ -137,6 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     s = nist_sub.add_parser('status', help='show whether the database exists and its row counts')
     s.add_argument('--db', help='database file (default: the elementbench data folder)')
     s.set_defaults(func=_cmd_nist_status)
+
+    mcp = sub.add_parser('mcp', help='run the MCP server (for remote analysis)')
+    mcp.add_argument('--data-dir', help='allow access to this data folder (default: the elementbench data folder)')
+    mcp.add_argument('--output-dir', help='allow writing to this folder (default: the elementbench data folder)')
+    mcp.add_argument('--db', help='NIST database (default: the elementbench data folder)')
+    mcp.set_defaults(func=_cmd_mcp)
 
     args = parser.parse_args(argv)
     return args.func(args) or 0
