@@ -41,6 +41,21 @@ def data_dir() -> Path:
     return primary
 
 
+def resolve_inside(path: str | Path, root: str | Path, what: str = 'allowed') -> Path:
+    '''
+    `path` as an absolute path, checked to be `root` or something under it. Relative paths are
+    taken from `root`; `..` and links are followed before checking.
+
+    Raises:
+        PermissionError: the path is outside `root`. `what` names the folder in the message.
+    '''
+    base = Path(root).expanduser().resolve()
+    full = (base / Path(path).expanduser()).resolve()
+    if not full.is_relative_to(base):
+        raise PermissionError(f'path is outside the {what} folder: {full}')
+    return full
+
+
 def nist_db_path() -> Path:
     '''Default location of the NIST Handbook SQLite database.'''
     return data_dir() / 'nist_handbook.sqlite'

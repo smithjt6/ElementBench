@@ -24,6 +24,7 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..core.paths import resolve_inside
 from ..core.manifest import draft_manifest, labelled_rows, missing_labels
 from ..core.session import SessionStore
 from ..core.session import store as default_store
@@ -42,7 +43,7 @@ from . import (
     run_study,
     saturated_pixels,
 )
-from .plan import MANIFEST_SUFFIXES
+from .plan import MANIFEST_SUFFIXES, read_manifest
 
 
 # --------------------------------------------------------------------------- #
@@ -256,6 +257,18 @@ def _get_libs_study(store: SessionStore, study_id: str) -> StudyResult:
     return result
 
 
+def _check_listed_files(files, folder: Path, data_root: Path) -> None:
+    '''Raise PermissionError if any listed file (relative to `folder`, or absolute) is outside `data_root`.'''
+    for name in files:
+        resolve_inside(folder / str(name).strip(), data_root, 'data')
+
+
+def _check_folder_files(folder: Path, data_root: Path, recursive: bool = True) -> None:
+    '''Raise PermissionError if a .tdms file under `folder` is a link to somewhere outside `data_root`.'''
+    found = folder.rglob('*') if recursive else folder.glob('*')
+    _check_listed_files((f for f in found if f.suffix.lower() == '.tdms'), folder, data_root)
+
+
 def _study_to_out(study_id: str, result: StudyResult) -> StudyOut:
     return StudyOut(
         study_id=study_id,
@@ -285,8 +298,18 @@ def register_libs_tools(
     *,
     store: SessionStore | None = None,
     db_path: str | Path | None = None,
+    data_root: str | Path | None = None,
+    output_root: str | Path | None = None,
 ) -> None:
-    '''Bind all LIBS tools onto `registry`, using `store` and `db_path` (or defaults).'''
+    '''
+    Bind all LIBS tools onto `registry`, using `store` and `db_path` (or defaults).
+
+    With `data_root`, files are only read from inside that folder; with `output_root`, studies
+    are only saved inside that one. Relative paths are then taken from those folders. None means
+    no limit (the desktop app, where the user picks the paths). The MCP server always sets both.
+    '''
+    read_root = None if data_root is None else Path(data_root).expanduser().resolve()
+    write_root = None if output_root is None else Path(output_root).expanduser().resolve()
     active_store = default_store if store is None else store
     nist_path = Path(db_path) if db_path is not None else None
 
@@ -330,11 +353,20 @@ def register_libs_tools(
     )
     def libs_load_dataset(inp: LoadDatasetIn) -> LoadDatasetOut:
         '''Load a LIBS dataset from a .tdms file, folder, or manifest into the session store.'''
-        path = Path(inp.path)
+        path, folder = Path(inp.path), inp.folder
+        is_manifest = path.suffix.lower() in MANIFEST_SUFFIXES
+        if read_root is not None:
+            path = resolve_inside(path, read_root, 'data')
+            if is_manifest:
+                folder = path.parent if folder is None else resolve_inside(folder, read_root, 'data')
+                _check_listed_files(read_manifest(path, folder)['file'], folder, read_root)
+            elif path.is_dir():
+                _check_folder_files(path, read_root, inp.recursive)
+
         with _LOAD_LOCK, warnings.catch_warnings(record=True) as caught_warnings:
             warnings.simplefilter('always')
-            if path.suffix.lower() in MANIFEST_SUFFIXES:
-                data = LoadLIBSData(inp.folder, manifest=path)
+            if is_manifest:
+                data = LoadLIBSData(folder, manifest=path)
             else:
                 data = LoadLIBSData(path, recursive=inp.recursive)
 
@@ -455,6 +487,12 @@ def register_libs_tools(
                 raise ValueError(f'Labels missing (column: files): {gaps}')
             manifest = labelled_rows(manifest)
 
+        if read_root is not None:                       # a study reads its files again from disk
+            if manifest is not None:
+                _check_listed_files(manifest['file'], data.root, read_root)
+            else:
+                _check_folder_files(data.root, read_root)
+
         result = run_study(
             data.root,
             elements=inp.elements,
@@ -522,7 +560,8 @@ def register_libs_tools(
     )
     def libs_save_study(inp: SaveStudyIn) -> SaveStudyOut:
         result = _get_libs_study(active_store, inp.study_id)
-        written = result.save(inp.out_dir)
+        out_dir = inp.out_dir if write_root is None else resolve_inside(inp.out_dir, write_root, 'output')
+        written = result.save(out_dir)
         return SaveStudyOut(
             study_id=inp.study_id,
             out_dir=str(written[0].parent),

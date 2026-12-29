@@ -15,8 +15,9 @@ Follow this procedure when running a multi-temperature LIBS study:
    - If the folder does not yet have a manifest, use `libs_fill_draft_manifest` with an explicit pattern (for example `"{element}/{sample}/*{temperature}*"`) and review any unlabelled rows with the user before running.
 
 3. **Run the study with an explicit recipe**
-   - Call `libs_run_study` with the dataset/folder, `elements`, `baseline` (default `'snip'`), `ref` temperature, `n_lines`, `min_prominence`, and any known `interferents`.
-   - Always inspect the returned `study_id`, `notes`, `skipped_lines`, `r_rel`, `r_direct`, `scatter`, and `lines_used`.
+   - Call `libs_run_study(dataset_id, elements=[...], recipe={...})`. Analysis settings go inside `recipe`: `baseline` (default `'snip'`; see `libs_list_baselines`), `ref` temperature, `n_lines`, `min_prominence`, and any known `interferents`.
+   - If the dataset was not loaded from a manifest, also pass `manifest_rows` or `pattern` (not both).
+   - Always inspect the returned `study_id`, `notes`, `lines`, `skipped_lines`, and the `r_rel`, `r_direct` and `scatter` tables under `tables`.
 
 4. **Report quality flags alongside numbers**
    - Surface any `notes` (dropped spectra with mismatched gate delay/energy, saturated lines, skipped lines) and location-to-location / shot-to-shot CV from `scatter` so conclusions account for experimental variance.

@@ -20,10 +20,16 @@ def build_tool_registry(
     store: SessionStore | None = None,
     db_path: str | Path | None = None,
     cache_dir: str | Path | None = None,
+    data_root: str | Path | None = None,
+    output_root: str | Path | None = None,
 ) -> ToolRegistry:
-    '''Create a fresh `ToolRegistry` with all core, NIST, and LIBS tools bound.'''
+    '''
+    Create a fresh `ToolRegistry` with all core, NIST, and LIBS tools bound. `data_root` /
+    `output_root` limit where tools may read / write (None = no limit).
+    '''
     reg = ToolRegistry()
     register_doc_tools(reg)
     register_nist_tools(reg, db_path=db_path, cache_dir=cache_dir)
-    register_libs_tools(reg, store=store, db_path=db_path)
+    register_libs_tools(reg, store=store, db_path=db_path,
+                        data_root=data_root, output_root=output_root)
     return reg

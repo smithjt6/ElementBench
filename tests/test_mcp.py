@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -119,6 +120,27 @@ class TestMCPServerProtocol:
 
         asyncio.run(_run())
 
+    def test_skill_calls_match_tool_schemas(self, nist_db):
+        '''Every `tool(arg, arg=...)` written in a skill names a real tool and real arguments.'''
+        mcp = pytest.importorskip('mcp')
+        from elementbench.mcp import create_mcp_server
+
+        async def _schemas():
+            server = create_mcp_server(store=SessionStore(), db_path=nist_db)
+            async with mcp.Client(server) as client:
+                return {t.name: t.input_schema for t in (await client.list_tools()).tools}
+
+        schemas = asyncio.run(_schemas())
+        calls = [(s.name, tool, args) for s in list_skills()
+                 for tool, args in re.findall(r'`((?:core|nist|libs)_\w+)\(([^`]*)\)`', s.body)]
+        assert calls
+        for skill, tool, args in calls:
+            assert tool in schemas, f'{skill}: unknown tool {tool}'
+            flat = re.sub(r'\[[^\]]*\]|\{[^}]*\}|\'[^\']*\'', '', args)   # drop list/dict/str values
+            names = {a.partition('=')[0].strip() for a in flat.split(',')} - {'', '...'}
+            unknown = names - set(schemas[tool].get('properties', {}))
+            assert not unknown, f'{skill}: {tool} has no argument(s) {sorted(unknown)}'
+
     def test_resources_skills_and_prompts(self, nist_db):
         mcp = pytest.importorskip('mcp')
         from elementbench.mcp import create_mcp_server
@@ -169,7 +191,7 @@ class TestMCPServerProtocol:
             server = create_mcp_server(
                 store=SessionStore(),
                 db_path=nist_db,
-                allowed_roots=[data_dir],
+                data_root=data_dir,
             )
             async with mcp.Client(server) as client:
                 # 1. Load dataset -> get persistent handle

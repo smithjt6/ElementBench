@@ -11,7 +11,8 @@ Exposes:
         optionally taking a `context` argument (file path, folder, or target elements).
 
 All stdio tool executions redirect `stdout` to `stderr` so stray prints never corrupt the
-JSON-RPC transport, and error messages pass through `sanitize_error()` to protect host paths.
+JSON-RPC transport. Files are only read inside `data_root` and written inside `output_root`
+(both default to the elementbench data folder), and error messages pass through `sanitize_error()` to protect host paths.
 '''
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from mcp.server import Server
 
 from .. import __version__
 from ..core.docs import list_docs, read_doc
+from ..core.paths import data_dir
 from ..core.session import SessionStore
 from ..core.tools import MCP_MAX_TIER, ToolRegistry
 from ..tools import build_tool_registry
@@ -210,6 +212,9 @@ def _server_instructions() -> str:
     return (
         'ElementBench spectroscopy analysis server (read-only raw data; Tiers 0-2 only; '
         'Tier 3 NIST database builds are user-only). '
+        'Data is read only from the folder the user set with --data-dir and studies are saved only '
+        'inside --output-dir; relative paths are taken from those folders. If a path is refused as '
+        'outside them, ask the user to change the setting. '
         f'Bundled workflow skills are available as MCP Resources ({skill_uris}) and Prompts; '
         'spectroscopy reference guides are available under elementbench://docs/<topic> or via '
         'core_list_guides / core_get_guide.'
@@ -221,11 +226,20 @@ def create_mcp_server(
     store: SessionStore | None = None,
     db_path: str | Path | None = None,
     cache_dir: str | Path | None = None,
-    allowed_roots: Sequence[Path] = (),
+    data_root: str | Path | None = None,
+    output_root: str | Path | None = None,
 ) -> Server:
-    '''Create an isolated ElementBench MCP 2.0 `Server` instance.'''
-    registry = build_tool_registry(store=store, db_path=db_path, cache_dir=cache_dir)
-    handlers = _MCPHandlers(registry, allowed_roots=allowed_roots)
+    '''
+    Create an isolated ElementBench MCP 2.0 `Server` instance.
+
+    Tools read files only inside `data_root` and save studies only inside `output_root`. Each
+    defaults to the elementbench data folder, so access is never unlimited.
+    '''
+    data_root = Path(data_dir() if data_root is None else data_root).expanduser().resolve()
+    output_root = Path(data_dir() if output_root is None else output_root).expanduser().resolve()
+    registry = build_tool_registry(store=store, db_path=db_path, cache_dir=cache_dir,
+                                   data_root=data_root, output_root=output_root)
+    handlers = _MCPHandlers(registry, allowed_roots=(data_root, output_root))
     return Server(
         'elementbench',
         version=__version__,

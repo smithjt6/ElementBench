@@ -281,6 +281,10 @@ are simply not served).
 | 2: Report | User, LLM | Write new files to the output folder only | export tables (CSV/XLSX), save figures (PNG/SVG), session report |
 | 3: User only | User (UI / CLI) | Change shared state, use the network, or run long / costly jobs | **build / rebuild the NIST database and manage its page cache**, change project defaults, baseline benchmark sweeps, anything outside the data/output folders |
 
+`elementbench mcp --data-dir <folder> --output-dir <folder>` sets those folders: tools read data
+only inside the first and save results only inside the second (each defaults to the per-user
+elementbench folder). Files listed in a manifest must be inside the data folder too.
+
 The NIST database and its raw-page cache live in a per-user data folder (see
 [NIST line database](#nist-line-database)) and are managed from the UI. The LLM only ever
 opens the database read-only.

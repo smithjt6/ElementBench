@@ -99,8 +99,10 @@ def _cmd_mcp(args):
             file=sys.stderr,
         )
         return 2
-    roots = [Path(p) for p in (args.data_dir, args.output_dir) if p]
-    run_stdio(db_path=args.db, allowed_roots=roots)
+    if args.data_dir and not Path(args.data_dir).expanduser().is_dir():
+        print(f'error: --data-dir is not a folder: {args.data_dir}', file=sys.stderr)
+        return 2
+    run_stdio(db_path=args.db, data_root=args.data_dir, output_root=args.output_dir)
     return 0
 
 
@@ -152,8 +154,8 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=_cmd_nist_status)
 
     mcp = sub.add_parser('mcp', help='run the MCP server (for remote analysis)')
-    mcp.add_argument('--data-dir', help='allow access to this data folder (default: the elementbench data folder)')
-    mcp.add_argument('--output-dir', help='allow writing to this folder (default: the elementbench data folder)')
+    mcp.add_argument('--data-dir', help='only read data inside this folder (default: the elementbench data folder)')
+    mcp.add_argument('--output-dir', help='only save results inside this folder (default: the elementbench data folder)')
     mcp.add_argument('--db', help='NIST database (default: the elementbench data folder)')
     mcp.set_defaults(func=_cmd_mcp)
 
