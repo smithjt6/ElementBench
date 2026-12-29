@@ -252,3 +252,47 @@ mapped to the 5 overarching phases.
        `run_study` scatter) to see whether any Python-side bottlenecks would genuinely benefit from
        a Rust (`PyO3`/`maturin`) or C extension vs. vectorization / existing NumPy & SciPy C loops,
        while weighing Windows `.exe` / wheel packaging complexity.
+
+---
+
+## MCP Black-Box Audit & Backlog (2026-12-29)
+*Source: Black-box MCP test by external Claude (`elementbench 0.3.0`, `mcp 2.4.1`, Linux, Python 3.11). Every bug below was verified against the source before recording.*
+
+### P1: Bugs (Source-Confirmed)
+- [ ] **`libs_run_study` ignores `temperatures` with a manifest dataset** *(confirmed: `libs/plan.py` passes `temperatures` only to `_plan_from_pattern`, never to `_plan_from_manifest`, while `libs/study.py` still writes `settings['temperatures'] = list(temperatures)` into `settings.json`)*
+  - Repro: load `end_to_end/manifest.csv`, run with `recipe={}`, `temperatures=[999]`; succeeds identically to default run while recording `[999.0]` in `settings.json`.
+  - *Done when*: `temperatures` either filters the manifest plan or is explicitly rejected alongside a manifest.
+- [ ] **`libs_detect_peaks` reports an edge of a saturated flat top as the peak** *(confirmed: `libs/metrics.py` `detect_peaks` calls `scipy.signal.find_peaks` directly; on clipped/averaged flat tops, any slight noise picks an arbitrary plateau edge, e.g. `Ce/1_wt%/Ce1_300C.tdms` at `394.333` in `394.333–394.411` and `396.140` in `396.061–396.140`)*
+  - *Done when*: saturated peak positions are better estimated (e.g. plateau midpoint/centroid) or explicitly flagged as approximate/saturated plateau.
+- [ ] **Inconsistent MCP path-redaction policy & false positives on non-paths** *(confirmed: `mcp/security.py` `_ABSOLUTE_HOST_PATH` matches `/{sample}/` inside patterns like `'{element}/{sample}/*{temperature}*'` → `'{element}[REDACTED]*{temperature}*'`, while successful tool responses such as `nist_status`, `libs_file_summary`, `libs_run_study`, and `libs_save_study` still return full absolute host paths)*
+  - *Done when*: error redaction stops mangling patterns/non-paths and success/error path policies are consistent across MCP.
+- [ ] **`nist_lines_near` has no output cap** *(confirmed: `nist/tools.py` `NISTLinesNearIn` has no `limit` or max `tol` bound; a single wavelength with `tol=1000` returns ~1.5 MB)*
+  - *Done when*: bounded by a sensible default limit (and/or per-peak limit).
+
+### P2: Usability (Source-Confirmed)
+- [ ] **`nist_strong_lines` returns `[]` for `"ce"` and `"Xx"`** *(confirmed: `nist/tools.py` passes `inp.element` straight to SQL with no case normalization or symbol validation)* — normalize case (e.g. `'ce'` → `'Ce'`) and reject unknown element symbols clearly.
+- [ ] **Bad IDs give bare `KeyError`** *(confirmed: `libs/tools.py` `_get_libs_dataset`, `_get_libs_file`, `_get_libs_study`)* — say what is missing and list valid IDs/keys.
+- [ ] **`"No .tdms files"` on a parent folder should suggest `recursive=true`** *(confirmed: `libs/tools.py` `libs_load_dataset` raises `No .tdms files found in ...` without mentioning `recursive=True` when subdirectories exist)*.
+- [ ] **`libs_save_study` overwrites an existing folder without warning** *(confirmed: `libs/study.py` `StudyResult.save()` uses `exist_ok=True` and overwrites existing files silently)* — require explicit `overwrite=True` or warn/guard on non-empty output folders.
+- [ ] **`settings.json` records the manifest as `"DataFrame"`, not the filename** *(confirmed: `libs/tools.py` `libs_run_study` passes `data.labels.reset_index()` as a DataFrame to `run_study()`, so `libs/study.py` logs `'manifest': 'DataFrame'` instead of the manifest path/filename)*.
+- [ ] **`libs_fill_draft_manifest` returns all-null labels for `Ce1400.tdms` with no warning** *(confirmed: `libs/plan.py` requires `temperatures=[...]` to split glued digits like `Ce1400`, and `FillDraftManifestOut` returns `missing` without hinting to pass `temperatures`)*.
+- [ ] **Study responses are ~18k characters** *(confirmed: `libs/tools.py` `_study_to_out` returns all 6 full tables + every element's full 40-row `line_tables`)* — return a compact summary by default (with opt-in full tables or targeted getters).
+
+### P3: Features
+- [ ] Tool to fetch spectrum data around a peak (compact window), and/or plot it
+- [ ] Figure export tool
+- [ ] File listing tool (browse allowed data folder(s) without loading `.tdms` files yet)
+- [ ] Group `nist_lines_near` results by peak, ranked, with a per-peak limit
+- [ ] `identify_elements`: peaks in → ranked elements out with matched and missing lines
+- [ ] Allow more than one data folder (`--data-dir` repeatable)
+
+### Science Roadmap (Post-MCP Audit Additions)
+- [ ] Build the NIST ASD database (`nist_asd.sqlite`) + per-record clickable citations/attribution in UI & API
+- [ ] Saha-Boltzmann element scoring / probabilities *(design session with Dr. Andrews & Dr. Phongikaroon)*
+- [ ] Account for self-absorption, spectrometer response, and LTE validity
+- [ ] Check wavelength calibration (offsets from NIST up to ~0.1 nm observed in real data)
+- [ ] Validate on a certified aluminium standard
+
+### Open Questions (For User — Do Not Assume Answers)
+- Should `Ce II 413.38` be rejected for `Gd I` interference in Ce-only samples?
+- `Ce 1 wt%` and `5 wt%` use different gate delays (`1.0` vs `3.5 us`). Intended?
