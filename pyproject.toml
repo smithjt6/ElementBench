@@ -51,7 +51,7 @@ where = ["src"]
 include = ["elementbench*"]
 
 [tool.setuptools.package-data]
-elementbench = ["docs/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
+elementbench = ["docs/*/*.md", "mcp/skills/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

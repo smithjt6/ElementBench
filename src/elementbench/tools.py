@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .core.doc_tools import register_doc_tools
 from .core.session import SessionStore
 from .core.tools import ToolRegistry
 from .libs.tools import register_libs_tools
@@ -20,8 +21,9 @@ def build_tool_registry(
     db_path: str | Path | None = None,
     cache_dir: str | Path | None = None,
 ) -> ToolRegistry:
-    '''Create a fresh `ToolRegistry` with all NIST and LIBS tools bound.'''
+    '''Create a fresh `ToolRegistry` with all core, NIST, and LIBS tools bound.'''
     reg = ToolRegistry()
+    register_doc_tools(reg)
     register_nist_tools(reg, db_path=db_path, cache_dir=cache_dir)
     register_libs_tools(reg, store=store, db_path=db_path)
     return reg

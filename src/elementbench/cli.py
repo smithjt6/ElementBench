@@ -6,8 +6,7 @@
     elementbench paths          where elementbench keeps its files
     elementbench nist status    is the NIST database built, and how big is it
     elementbench nist build     build / top up the NIST database (user only, uses the network)
-
-`mcp` subcommand arrives with roadmap phase 5.
+    elementbench mcp            run the MCP server (for remote analysis)
 '''
 
 import argparse
