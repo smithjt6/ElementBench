@@ -249,6 +249,7 @@ def test_tool_schemas_guide_the_model(nist_db, tmp_path):
 
     tools = asyncio.run(_list())
     assert {t.name for t in tools if not t.annotations.read_only_hint} == {'libs_save_study'}
+    assert {t.name for t in tools if t.annotations.destructive_hint} == {'libs_save_study'}
     for tool in tools:
         for name, source in {'dataset_id': 'libs_load_dataset', 'file_key': 'libs_load_dataset',
                              'study_id': 'libs_run_study'}.items():

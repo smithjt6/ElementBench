@@ -68,6 +68,7 @@ class _MCPHandlers:
                     output_schema=schema['output_schema'],
                     annotations=types.ToolAnnotations(
                         read_only_hint=spec.tier < ToolTier.REPORT,     # Tier 2 writes files
+                        destructive_hint=spec.tier >= ToolTier.REPORT,  # libs_save_study overwrites
                         open_world_hint=False,
                     ),
                 )

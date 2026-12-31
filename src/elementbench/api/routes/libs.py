@@ -303,6 +303,11 @@ def submit_study(body: StudySubmitRequest, request: Request) -> JobSubmittedResp
                                 detail='No labels: give manifest_rows or a pattern, or load a manifest')
         manifest = data.labels.reset_index()
     if manifest is not None:
+        if body.temperatures:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="temperatures only works with pattern; a manifest already gives every file's temperature",
+            )
         gaps = missing_labels(manifest)
         if gaps:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,

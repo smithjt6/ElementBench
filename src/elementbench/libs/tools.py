@@ -173,7 +173,9 @@ class PeakOut(BaseModel):
         'Peak position (nm). If `excluded`, the middle of the clipped flat top: approximate.'))
     intensity: float
     prominence: float
-    pixel: int
+    pixel: int = Field(description=(
+        'Measured apex pixel index in the spectrum (may differ from the midpoint wavelength_nm '
+        'when `excluded` is True).'))
     excluded: bool = Field(description='True if the peak is saturated (clipped by the detector)')
 
 
@@ -200,6 +202,8 @@ class RunStudyIn(BaseModel):
     def _one_label_source(self) -> 'RunStudyIn':
         if self.manifest_rows is not None and self.pattern is not None:
             raise ValueError('give manifest_rows or pattern, not both')
+        if self.manifest_rows is not None and self.temperatures:
+            raise ValueError('temperatures only works with pattern, not manifest_rows')
         return self
 
 

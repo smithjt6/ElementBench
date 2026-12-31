@@ -331,6 +331,8 @@ class StudySubmitRequest(BaseModel):
     def _one_label_source(self) -> 'StudySubmitRequest':
         if self.manifest_rows is not None and self.pattern is not None:
             raise ValueError('give manifest_rows or pattern, not both')
+        if self.manifest_rows is not None and self.temperatures:
+            raise ValueError('temperatures only works with pattern, not manifest_rows')
         return self
 
 
