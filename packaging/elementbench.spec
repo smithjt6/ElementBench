@@ -152,6 +152,7 @@ coll = COLLECT(
     mcp_exe,
     a.binaries,
     a.datas,
+    mcp_a.binaries,
     mcp_a.datas,
     splash.binaries,
     strip=False,

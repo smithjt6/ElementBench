@@ -259,17 +259,17 @@ mapped to the 5 overarching phases.
 *Source: Black-box MCP tests by external AI end user (`elementbench 0.3.0`, `mcp 2.4.1`). Every bug below was verified against the source before recording.*
 
 ### P1: Wrong or Broken (Source-Confirmed)
-- [ ] **`libs_run_study` ignores `temperatures` with a manifest dataset** *(confirmed: `libs/plan.py` passes `temperatures` only to `_plan_from_pattern`, never to `_plan_from_manifest`, while `libs/study.py` still writes `settings['temperatures'] = list(temperatures)` into `settings.json`)*
-  - Repro: load `end_to_end/manifest.csv`, run with `recipe={}`, `temperatures=[999]`; succeeds identically to default run while recording `[999.0]` in `settings.json`.
-  - *Done when*: `temperatures` either filters the manifest plan or is explicitly rejected alongside a manifest.
-- [ ] **`libs_detect_peaks` reports an edge of a saturated flat top as the peak** *(confirmed: `libs/metrics.py` `detect_peaks` calls `scipy.signal.find_peaks` directly; on clipped/averaged flat tops, any slight noise picks an arbitrary plateau edge, e.g. `Ce/1_wt%/Ce1_300C.tdms` at `394.333` in `394.333–394.411` and `396.140` in `396.061–396.140`)*
-  - *Done when*: saturated peak positions are better estimated (e.g. plateau midpoint/centroid) or explicitly flagged as approximate/saturated plateau.
-- [ ] **NIST DB folder split between `AppData\Local\libs_viewer` and `AppData\Local\elementbench`** *(confirmed: `core/paths.py` has dual-folder fallback between `APP_NAME = 'elementbench'` and `LEGACY_APP_NAME = 'libs_viewer'`; an existing pre-rename DB in `libs_viewer` vs a new/env-set `elementbench` folder can cause the desktop app and MCP server to disagree on which DB they read/build)*
-  - *Done when*: desktop app, CLI, installer, and MCP resolve one consistent NIST DB location (and clearly report/migrate legacy `libs_viewer` DBs).
-- [ ] **Installed Windows build does not ship `mcp` or a console stdio `elementbench mcp` entrypoint** *(confirmed: `.github/workflows/desktop-windows.yml` installs `.[desktop]` without `[mcp]`, `packaging/elementbench.spec` builds only `console=False` `ElementBench.exe` without `mcp` or `mcp/skills/`, and `packaging/desktop_entry.py` only calls `launch()`)*
-  - *Done when*: the packaged Windows build bundles `[mcp]` + `mcp/skills/` and ships a `console=True` entrypoint (e.g. `elementbench-mcp.exe` sharing `_internal/`) verified over stdin/stdout.
+- [x] **`libs_run_study` ignored `temperatures` with a manifest dataset** *(fixed 2026-12-30: `study_plan` raises when both are given, so library, CLI, API and MCP all reject it; previously the unused values were written to `settings.json`)*
+- [x] **`libs_detect_peaks` reported an edge of a saturated flat top as the peak** *(fixed 2026-12-30: `detect_peaks(saturated=)` places the peak at the middle of its clipped run; `Ce1_300C.tdms` now gives `394.372` and `396.101`. Positions are approximate, and peaks sharing one clipped run keep their own apex)*
+- [x] **NIST DB folder could differ between the desktop app and MCP server** *(fixed 2026-12-30)*
+  - *Cause (reproduced)*: not the `libs_viewer` fallback itself. MCP clients built on the Python SDK start servers with a trimmed environment, so the `ELEMENTBENCH_DATA` saved by the installer never reached the server.
+  - *Fix*: `core/paths.py` falls back to the saved value in `HKCU\Environment`; an existing `elementbench` DB now beats `LIBS_VIEWER_DATA`; `installer.iss` clears the saved value when the user returns to the default folder.
+  - *Tests*: `tests/test_paths.py` covers the registry fallback, environment variable priority, and new-over-legacy folder order.
+- [x] **Installed Windows build ships `elementbench-mcp.exe`** *(done 2026-12-30: `[mcp]` installed in CI, second `console=True` exe sharing `_internal/`, skills and docs bundled, added to `installer.iss`; installed exe verified over stdin/stdout and in Claude Desktop)*
 
 ### P2: Friction (Source-Confirmed)
+- [x] **Tool inputs did not tell the model where values come from** *(fixed 2026-12-30: IDs name the tool that supplies them, `species` lists `'I'` / `'II'`, and `path` explains relative and absolute paths)*
+- [x] **No tool annotations** *(fixed 2026-12-30: `mcp/server.py` derives `read_only_hint` from the tier, so only `libs_save_study` is not read-only)*
 - [ ] **Old-schema NIST DB fails on every lookup while `nist_status` looks healthy** *(confirmed: `nist/query.py` `database_info()` only checks `SELECT COUNT(*) FROM <table>`, never validating required columns like `wavelength_air_A` / `medium`)* — verify required schema columns in `database_info()` and surface a clear rebuild prompt (`elementbench nist build --force`).
 - [ ] **Inconsistent MCP path-redaction policy & false positives on non-paths** *(confirmed: `mcp/security.py` `_ABSOLUTE_HOST_PATH` matches `/{sample}/` inside patterns like `'{element}/{sample}/*{temperature}*'` → `'{element}[REDACTED]*{temperature}*'`, while successful tool responses such as `nist_status`, `libs_file_summary`, `libs_run_study`, and `libs_save_study` still return full absolute host paths)*
   - *Done when*: error redaction stops mangling patterns/non-paths and success/error path policies are consistent across MCP.
@@ -281,6 +281,16 @@ mapped to the 5 overarching phases.
 - [ ] **`settings.json` records the manifest as `"DataFrame"`, not the filename** *(confirmed: `libs/tools.py` `libs_run_study` passes `data.labels.reset_index()` as a DataFrame to `run_study()`, so `libs/study.py` logs `'manifest': 'DataFrame'` instead of the manifest path/filename)*.
 - [ ] **`libs_fill_draft_manifest` returns all-null labels for `Ce1400.tdms` with no warning** *(confirmed: `libs/plan.py` requires `temperatures=[...]` to split glued digits like `Ce1400`, and `FillDraftManifestOut` returns `missing` without hinting to pass `temperatures`)*.
 - [ ] **Study responses are ~18k characters** *(confirmed: `libs/tools.py` `_study_to_out` returns all 6 full tables + every element's full 40-row `line_tables`)* — return a compact summary by default (with opt-in full tables or targeted getters).
+
+### MCP Design Rules (for every new tool)
+- Design around a user's task (e.g. `identify_elements`), not one tool per library function.
+- Descriptions say what the tool does, when to use it, input units/format, and which tool supplies each ID.
+- Return summaries and top-N results by default, never full spectra.
+- Errors say what to do next, and are returned as tool errors (`is_error=True`).
+- Already in place, keep it so: explicit `dataset_id` / `study_id` handles, folder limits enforced in our own code (`resolve_inside`), no reliance on MCP roots, stray prints sent to stderr.
+
+### MCP Model Evaluation
+- [ ] Write about 10 realistic requests (load a folder, identify peaks, run a study, recover from a bad path or ID), run them through a model, and read the transcripts for wrong tools or arguments. Run before and after the P2 fixes to see whether they helped.
 
 ### P3: Features
 - [ ] `identify_elements`: peaks in → score, matched lines, and missing lines out

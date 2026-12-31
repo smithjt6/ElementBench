@@ -181,6 +181,13 @@ begin
   Result := S;
 end;
 
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  { Going back to the default folder must also clear a previously saved custom one. }
+  if (CurStep = ssPostInstall) and not UseCustomDataDir then
+    RegDeleteValue(HKCU, 'Environment', 'ELEMENTBENCH_DATA');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir, EnvVal: String;

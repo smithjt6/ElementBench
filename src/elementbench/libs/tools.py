@@ -19,7 +19,7 @@ from __future__ import annotations
 import threading
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -62,12 +62,24 @@ class SessionEntryOut(BaseModel):
     created: float
 
 
+# Reused input fields: the model sees only the schema, so each ID says which tool supplies it.
+DatasetId = Annotated[str, Field(
+    min_length=1, description='dataset_id returned by libs_load_dataset (or libs_list_datasets)')]
+FileKey = Annotated[str, Field(
+    min_length=1, description="One entry of `files` from libs_load_dataset, e.g. 'Ce/Ce_300.tdms'")]
+StudyId = Annotated[str, Field(
+    min_length=1, description='study_id returned by libs_run_study (or libs_list_studies)')]
+
+
 class LoadDatasetIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    path: str = Field(min_length=1, description='A .tdms file, folder, or .csv/.xlsx/.xlsm manifest')
+    path: str = Field(min_length=1, description=(
+        'A .tdms file, a folder of them, or a .csv/.xlsx/.xlsm manifest, on the computer running '
+        'ElementBench. Relative paths start from the configured data folder; absolute paths must '
+        'be inside it.'))
     folder: str | None = Field(default=None, description='Manifests only: data folder for relative paths')
-    recursive: bool = False
+    recursive: bool = Field(default=False, description='Folders only: also search subfolders')
     label: str | None = None
 
 
@@ -88,7 +100,7 @@ class ListDatasetsOut(BaseModel):
 class DatasetIdIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    dataset_id: str = Field(min_length=1)
+    dataset_id: DatasetId
 
 
 class UnloadOut(BaseModel):
@@ -99,8 +111,8 @@ class UnloadOut(BaseModel):
 class FileSummaryIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    dataset_id: str = Field(min_length=1)
-    file_key: str = Field(min_length=1)
+    dataset_id: DatasetId
+    file_key: FileKey
 
 
 class FileSummaryOut(BaseModel):
@@ -137,7 +149,7 @@ class ManifestRowIn(BaseModel):
 class FillDraftManifestIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    dataset_id: str = Field(min_length=1)
+    dataset_id: DatasetId
     pattern: str = Field(min_length=1, description="e.g. '{element}/{sample}/*{temperature}*'")
     temperatures: list[float] | None = None
 
@@ -150,18 +162,19 @@ class FillDraftManifestOut(BaseModel):
 class DetectPeaksIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    dataset_id: str = Field(min_length=1)
-    file_key: str = Field(min_length=1)
+    dataset_id: DatasetId
+    file_key: FileKey
     min_prominence: float = Field(default=1.0, gt=0, description='Threshold as multiple of spectrum median')
     limit: int | None = Field(default=50, ge=1, description='Return at most N strongest peaks')
 
 
 class PeakOut(BaseModel):
-    wavelength_nm: float
+    wavelength_nm: float = Field(description=(
+        'Peak position (nm). If `excluded`, the middle of the clipped flat top: approximate.'))
     intensity: float
     prominence: float
     pixel: int
-    excluded: bool
+    excluded: bool = Field(description='True if the peak is saturated (clipped by the detector)')
 
 
 class DetectPeaksOut(BaseModel):
@@ -173,11 +186,13 @@ class DetectPeaksOut(BaseModel):
 class RunStudyIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    dataset_id: str = Field(min_length=1)
+    dataset_id: DatasetId
     recipe: LIBSRecipe = Field(default_factory=LIBSRecipe)
     manifest_rows: list[ManifestRowIn] | None = None
     pattern: str | None = None
-    temperatures: list[float] | None = None
+    temperatures: list[float] | None = Field(default=None, description=(
+        'Only with pattern: the temperatures in the file names, e.g. [300, 350, 400]. '
+        'Not allowed with a manifest or manifest_rows, which already give them.'))
     elements: list[str] | None = None
     label: str | None = None
 
@@ -216,13 +231,13 @@ class ListStudiesOut(BaseModel):
 class StudyIdIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    study_id: str = Field(min_length=1)
+    study_id: StudyId
 
 
 class SaveStudyIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    study_id: str = Field(min_length=1)
+    study_id: StudyId
     out_dir: str = Field(min_length=1, description='Output folder (must not be inside raw data folder)')
 
 
@@ -451,7 +466,7 @@ def register_libs_tools(
         f = _get_libs_file(active_store, inp.dataset_id, inp.file_key)
         y = per_shot_spectrum(f)
         sat = saturated_pixels(f).to_numpy().any(axis=1)
-        df = detect_peaks(f.wavelengths, y, min_prominence=inp.min_prominence, exclude=sat)
+        df = detect_peaks(f.wavelengths, y, min_prominence=inp.min_prominence, saturated=sat)
         n_peaks_total = len(df)
         if inp.limit is not None:
             df = df.sort_values('prominence', ascending=False).head(inp.limit).sort_values('wavelength_nm')

@@ -235,3 +235,22 @@ class TestMCPServerProtocol:
                 assert str(data_dir) not in err_in.content[0].text
 
         asyncio.run(_run())
+
+
+def test_tool_schemas_guide_the_model(nist_db, tmp_path):
+    '''IDs say where they come from, and only the tool that writes files is not read-only.'''
+    mcp = pytest.importorskip('mcp')
+    from elementbench.mcp import create_mcp_server
+
+    async def _list():
+        server = create_mcp_server(store=SessionStore(), db_path=nist_db, data_root=tmp_path)
+        async with mcp.Client(server) as client:
+            return (await client.list_tools()).tools
+
+    tools = asyncio.run(_list())
+    assert {t.name for t in tools if not t.annotations.read_only_hint} == {'libs_save_study'}
+    for tool in tools:
+        for name, source in {'dataset_id': 'libs_load_dataset', 'file_key': 'libs_load_dataset',
+                             'study_id': 'libs_run_study'}.items():
+            field = tool.input_schema.get('properties', {}).get(name)
+            assert field is None or source in field['description'], (tool.name, name)

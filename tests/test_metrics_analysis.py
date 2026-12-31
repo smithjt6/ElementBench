@@ -181,3 +181,22 @@ def test_detect_peaks_threshold_and_exclusion():
     assert flagged.excluded.tolist() == [False, True]          # kept, but marked
     with pytest.raises(ValueError, match='median'):
         detect_peaks(WL, y - np.median(y) - 1)                 # e.g. a corrected spectrum
+
+
+def test_detect_peaks_centres_a_clipped_flat_top():
+    y = synth_spectrum({'A 390.00': 200.0, 'B 400.00': 100.0})
+    apex = int(np.argmin(np.abs(WL - 400.0)))
+    run = slice(apex - 2, apex + 3)
+    y[run] = 60000.0
+    y[apex + 2] += 5.0                                         # noise: highest pixel at the edge
+    clipped = np.zeros(len(WL), dtype=bool)
+    clipped[run] = True
+    assert detect_peaks(WL, y).wavelength_nm.iloc[1] == pytest.approx(WL[apex + 2])
+    p = detect_peaks(WL, y, saturated=clipped)
+    assert p.wavelength_nm.tolist() == pytest.approx([390.0, 400.0])
+    assert p.excluded.tolist() == [False, True]
+    assert p.pixel.iloc[1] == apex + 2                         # still the measured apex
+
+    y[apex] = 20000.0                                          # two real maxima in one flagged run
+    two = detect_peaks(WL, y, saturated=clipped)
+    assert len(two) == 3 and two.wavelength_nm.iloc[1] < 400.0 < two.wavelength_nm.iloc[2]

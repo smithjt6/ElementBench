@@ -20,7 +20,7 @@ Follow this sequence whenever asked to inspect a `.tdms` file or folder of LIBS 
 3. **Detect peaks on the per-shot mean spectrum**
    - Call `libs_detect_peaks(dataset_id, file_key, min_prominence=1.0, limit=50)` to get compact peak wavelengths and prominences.
    - No baseline is subtracted: `intensity` includes the continuum, so compare peaks by `prominence`. `min_prominence` is a multiple of the spectrum median; lower it (e.g. 0.25) to find weak lines.
-   - Peaks with `excluded: true` sit on saturated pixels; do not use their heights.
+   - Peaks with `excluded: true` sit on saturated pixels; do not use their heights. Their wavelength is the middle of the clipped flat top, so treat it as approximate.
 
 4. **Identify candidate NIST emission lines**
    - First check `nist_status` to confirm the local NIST Handbook database exists.

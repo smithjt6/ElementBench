@@ -52,7 +52,7 @@ class NISTStrongLinesIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     element: str = Field(min_length=1, description='Chemical symbol, e.g. Ce')
-    species: list[str] = Field(default_factory=lambda: ['I', 'II'], description='Ion stages')
+    species: list[str] = Field(default_factory=lambda: ['I', 'II'], description="Ion stages: 'I' (neutral), 'II' (singly ionised)")
     wl_min: float = Field(default=186.0, allow_inf_nan=False, description='Minimum air wavelength (nm)')
     wl_max: float = Field(default=1050.0, allow_inf_nan=False, description='Maximum air wavelength (nm)')
     limit: int | None = Field(default=50, ge=1, description='Max lines returned (strongest first)')
@@ -75,7 +75,7 @@ class NISTLinesNearIn(BaseModel):
     wavelengths: list[float] = Field(min_length=1, description='Observed peak wavelengths (nm)')
     tol: float = Field(default=0.1, gt=0, allow_inf_nan=False, description='Search half-window around each peak (nm)')
     elements: list[str] | None = Field(default=None, description='Restrict to these elements')
-    species: list[str] = Field(default_factory=lambda: ['I', 'II'], description='Ion stages')
+    species: list[str] = Field(default_factory=lambda: ['I', 'II'], description="Ion stages: 'I' (neutral), 'II' (singly ionised)")
 
 
 class NISTLineMatchOut(BaseModel):

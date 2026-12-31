@@ -232,7 +232,8 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
             {'lam': 1e7} for airPLS; left-out ones take their defaults. The full set used is
             recorded in `settings['baseline_params']`.
         pattern / manifest / temperatures: how files map to element, sample and temperature;
-            exactly one of pattern or manifest (see `study_plan`).
+            exactly one of pattern or manifest, and temperatures only with a pattern (see
+            `study_plan`).
         ref: reference temperature; every sample needs a file at it.
         lines: lines to measure instead of picking them, per element, e.g. from Inspect:
             {'Ce': [418.66, 399.92]} or {'Ce': {'Ce II 418.66': 418.6596}}. Elements left

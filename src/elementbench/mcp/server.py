@@ -31,7 +31,7 @@ from .. import __version__
 from ..core.docs import list_docs, read_doc
 from ..core.paths import data_dir
 from ..core.session import SessionStore
-from ..core.tools import MCP_MAX_TIER, ToolRegistry
+from ..core.tools import MCP_MAX_TIER, ToolRegistry, ToolTier
 from ..tools import build_tool_registry
 from .security import sanitize_error
 from .skills import list_skills, read_skill
@@ -66,6 +66,10 @@ class _MCPHandlers:
                     description=spec.description,
                     input_schema=schema['input_schema'],
                     output_schema=schema['output_schema'],
+                    annotations=types.ToolAnnotations(
+                        read_only_hint=spec.tier < ToolTier.REPORT,     # Tier 2 writes files
+                        open_world_hint=False,
+                    ),
                 )
             )
         return types.ListToolsResult(tools=tools)

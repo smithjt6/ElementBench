@@ -30,5 +30,6 @@ frontend/*.local
 frontend/*.tsbuildinfo
 src/elementbench/app/static/
 
-# local MCP client config (machine-specific paths)
+# local MCP client config (machine-specific paths) + mcp test file locations
 .mcp.json
+mcp_test_files/
