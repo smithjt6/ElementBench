@@ -90,6 +90,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 ; Bundle the entire PyInstaller --onedir output (`ElementBench.exe` + `_internal\`).
 Source: "{#DistDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#DistDir}\elementbench-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 ; Only write ELEMENTBENCH_DATA when the user chooses a folder other than the default %LOCALAPPDATA%\elementbench.

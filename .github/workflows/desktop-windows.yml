@@ -34,7 +34,7 @@ jobs:
       - name: Install Python desktop & build dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[desktop]" pyinstaller pillow
+          python -m pip install -e ".[desktop, mcp]" pyinstaller pillow
 
       - name: Install frontend dependencies
         working-directory: frontend
