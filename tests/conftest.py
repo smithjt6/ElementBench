@@ -1,9 +1,9 @@
 '''
 Shared fixtures: synthetic spectra and synthetic Applied Spectra .tdms files.
 
-The .tdms layout mirrors the real files: one header channel whose first 31 rows are
+The .tdms layout mirrors the real files: one header channel whose first rows (31 by default) are
 parameter names (with a leading ') followed by the wavelength axis, and one channel per stored
-spectrum whose first 31 rows are that spectrum's parameter values, followed by intensities.
+spectrum whose first rows are that spectrum's parameter values, followed by intensities.
 '''
 
 import shutil
@@ -13,16 +13,17 @@ import numpy as np
 import pytest
 from nptdms import ChannelObject, TdmsWriter
 
-from elementbench.libs import loading
 from elementbench.nist import build
 
 NIST_FIXTURES = Path(__file__).parent / 'fixtures' / 'nist'
 
+N_PARAMS = 31   # parameter rows in most real files; some have 29
+
 # 31 names, including the ones the code reads and a repeated name (as in the real files)
 PARAM_NAMES = (['Accumulate', 'Number Of Shots', 'Energy', 'Gas Type', 'Gas Type',
                 'X Position', 'Y Position', 'Z Position', 'Gate Delay (usec)']
-               + [f'Param {i}' for i in range(10, loading.N_PARAMS + 1)])
-assert len(PARAM_NAMES) == loading.N_PARAMS
+               + [f'Param {i}' for i in range(10, N_PARAMS + 1)])
+assert len(PARAM_NAMES) == N_PARAMS
 
 WL = np.round(np.arange(380.0, 420.0, 0.05), 4)   # 800 pixels, 0.05 nm/pixel
 LINES = {'A 390.00': 390.0, 'B 400.00': 400.0, 'C 410.00': 410.0}
@@ -49,7 +50,7 @@ def synth_spectrum(areas: dict[str, float], wl=WL) -> np.ndarray:
 def write_tdms(path, per_shot: np.ndarray, n_cols: int = 3, shots: int = 10, accumulate: int = 1,
                energy: float = 80.0, energies: list[float] | None = None, wl=WL,
                locations: list[int] | None = None, accumulates: list[int] | None = None,
-               x_positions: list[float] | None = None):
+               x_positions: list[float] | None = None, n_params: int = N_PARAMS):
     '''
     Writes one synthetic Applied Spectra file. Columns hold `per_shot * shots` (accumulated)
     or `per_shot` (not accumulated), each scaled by a slightly different factor so the columns differ.
@@ -59,8 +60,9 @@ def write_tdms(path, per_shot: np.ndarray, n_cols: int = 3, shots: int = 10, acc
     location number of every column) the columns are named like the instrument does,
     'Grid Location # L-S', and columns of one location share a stage position.
     `x_positions` overrides the X stage position of every column (to break that on purpose).
+    `n_params` is the number of parameter rows (at least 9, the ones the code reads).
     '''
-    header = np.array(["'" + n for n in PARAM_NAMES] + [repr(float(w)) for w in wl])
+    header = np.array(["'" + n for n in PARAM_NAMES[:n_params]] + [repr(float(w)) for w in wl])
     channels = [ChannelObject('Group', 'Wavelength', header)]
     shot_no: dict[int, int] = {}
     for c in range(n_cols):
@@ -72,7 +74,7 @@ def write_tdms(path, per_shot: np.ndarray, n_cols: int = 3, shots: int = 10, acc
         # positional, in PARAM_NAMES order (the two 'Gas Type' rows get 1 and 2)
         x = x_positions[c] if x_positions else 10.0 * loc
         values = ([acc, shots, e, 1, 2, x, 5.0, 0.0, 3.5]
-                  + [float(i) for i in range(10, loading.N_PARAMS + 1)])
+                  + [float(i) for i in range(10, n_params + 1)])
         scale = (shots if acc else 1) * (1 + 0.01 * (c - 1))
         data = np.concatenate([np.asarray(values, dtype=float), per_shot * scale])
         channels.append(ChannelObject('Group', name, data))

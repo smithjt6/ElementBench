@@ -90,6 +90,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 ; Bundle the entire PyInstaller --onedir output (`ElementBench.exe` + `_internal\`).
 Source: "{#DistDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#DistDir}\elementbench-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 ; Only write ELEMENTBENCH_DATA when the user chooses a folder other than the default %LOCALAPPDATA%\elementbench.
@@ -178,6 +179,13 @@ begin
   if MemoTasksInfo <> '' then
     S := S + MemoTasksInfo + NewLine;
   Result := S;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  { Going back to the default folder must also clear a previously saved custom one. }
+  if (CurStep = ssPostInstall) and not UseCustomDataDir then
+    RegDeleteValue(HKCU, 'Environment', 'ELEMENTBENCH_DATA');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

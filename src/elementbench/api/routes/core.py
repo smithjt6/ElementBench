@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import importlib.util
 import json
+import shutil
+import subprocess
+import sys
 from collections.abc import Callable, Iterator
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any, TypeVar
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -23,6 +29,9 @@ from ..schemas import (
     DocTopicInfo,
     JobListResponse,
     JobStatusResponse,
+    MCPInfoResponse,
+    MCPTestRequest,
+    MCPTestResponse,
     PathsInfo,
     ToolListResponse,
     ToolSchemaInfo,
@@ -84,6 +93,194 @@ def core_status(request: Request) -> CoreStatusResponse:
 def core_update_check() -> UpdateCheckResponse:
     '''Check GitHub Releases for a newer ElementBench version (UI-only, fails softly offline).'''
     return UpdateCheckResponse(**asdict(check_for_update(__version__)))
+
+
+def _detect_mcp_command() -> tuple[bool, str, list[str], str | None]:
+    '''Detect the best command/args to launch `elementbench mcp` on this machine.'''
+    if getattr(sys, 'frozen', False):
+        exe_name = 'elementbench-mcp.exe' if sys.platform == 'win32' else 'elementbench-mcp'
+        bundled = Path(sys.executable).resolve().with_name(exe_name)
+        if bundled.is_file():
+            return True, str(bundled), [], None
+        return (
+            False,
+            str(bundled),
+            [],
+            'This packaged build does not include elementbench-mcp.exe; upgrade to the latest installer.',
+        )
+
+    has_mcp = importlib.util.find_spec('mcp') is not None
+    hint = None if has_mcp else 'Install the MCP extra with: pip install "elementbench[mcp]"'
+
+    # Prefer the sibling console script inside the active Python environment.
+    scripts_dir = Path(sys.executable).resolve().parent
+    candidates = [
+        scripts_dir / ('elementbench.exe' if sys.platform == 'win32' else 'elementbench'),
+        scripts_dir / 'Scripts' / 'elementbench.exe',
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return has_mcp, str(cand), ['mcp'], hint
+
+    found = shutil.which('elementbench')
+    if found:
+        return has_mcp, str(Path(found).resolve()), ['mcp'], hint
+
+    return has_mcp, str(Path(sys.executable).resolve()), ['-m', 'elementbench.cli', 'mcp'], hint
+
+
+def _probe_mcp_subprocess(
+    command: str,
+    args: list[str],
+    *,
+    timeout: float = 10.0,
+) -> MCPTestResponse:
+    '''Verify a frozen `elementbench-mcp.exe` binary over real JSON-RPC stdio.'''
+    creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if sys.platform == 'win32' else 0
+    proc = subprocess.Popen(
+        [command, *args],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding='utf-8',
+        creationflags=creationflags,
+    )
+    requests_payload = '\n'.join([
+        json.dumps({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'initialize',
+            'params': {
+                'protocolVersion': '2025-03-26',
+                'capabilities': {},
+                'clientInfo': {'name': 'elementbench-settings-test', 'version': __version__},
+            },
+        }),
+        json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}),
+        json.dumps({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list', 'params': {}}),
+        json.dumps({'jsonrpc': '2.0', 'id': 3, 'method': 'resources/list', 'params': {}}),
+        json.dumps({'jsonrpc': '2.0', 'id': 4, 'method': 'prompts/list', 'params': {}}),
+        json.dumps({
+            'jsonrpc': '2.0',
+            'id': 5,
+            'method': 'tools/call',
+            'params': {'name': 'nist_status', 'arguments': {}},
+        }),
+    ]) + '\n'
+    try:
+        stdout, stderr = proc.communicate(requests_payload, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return MCPTestResponse(ok=False, error=f'MCP server timed out after {timeout:.0f}s')
+
+    replies: dict[int, dict[str, Any]] = {}
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(msg, dict) and isinstance(msg.get('id'), int):
+            replies[msg['id']] = msg
+
+    if 2 not in replies:
+        err = stderr.strip() or f'Process exited with code {proc.returncode}'
+        return MCPTestResponse(ok=False, error=f'MCP handshake failed: {err}')
+
+    init_res = replies.get(1, {}).get('result', {})
+    server_ver = (init_res.get('serverInfo') or {}).get('version') or __version__
+    tools = (replies.get(2, {}).get('result') or {}).get('tools') or []
+    resources = (replies.get(3, {}).get('result') or {}).get('resources') or []
+    prompts = (replies.get(4, {}).get('result') or {}).get('prompts') or []
+    nist_res = replies.get(5, {}).get('result') or {}
+    nist_sc = nist_res.get('structuredContent') or {}
+    nist_ready = bool((nist_sc.get('handbook') or {}).get('exists')) and not (
+        (nist_sc.get('handbook') or {}).get('error')
+    )
+    return MCPTestResponse(
+        ok=True,
+        server_version=str(server_ver),
+        tool_count=len(tools),
+        resource_count=len(resources),
+        prompt_count=len(prompts),
+        sample_tools=[str(t.get('name', '')) for t in tools[:6]],
+        nist_ready=nist_ready,
+    )
+
+
+@router.get('/mcp-info', response_model=MCPInfoResponse)
+def core_mcp_info() -> MCPInfoResponse:
+    '''Return the detected local MCP command/args and default folders for the Settings UI.'''
+    available, command, base_args, hint = _detect_mcp_command()
+    default_dir = str(data_dir())
+    return MCPInfoResponse(
+        available=available,
+        command=command,
+        base_args=base_args,
+        default_data_dir=default_dir,
+        default_output_dir=default_dir,
+        install_hint=hint,
+    )
+
+
+@router.post('/mcp-test', response_model=MCPTestResponse)
+def core_mcp_test(body: MCPTestRequest, request: Request) -> MCPTestResponse:
+    '''Run a live smoke check of the local ElementBench MCP 2.0 server (plain `def`, thread pool).'''
+    if body.data_dir and not Path(body.data_dir).expanduser().is_dir():
+        return MCPTestResponse(ok=False, error=f'Data folder does not exist: {body.data_dir}')
+
+    available, command, base_args, hint = _detect_mcp_command()
+    if not available:
+        return MCPTestResponse(ok=False, error=hint or 'MCP server is not available in this installation.')
+
+    db_path = request.app.state.db_path
+    if getattr(sys, 'frozen', False):
+        args = list(base_args)
+        if body.data_dir:
+            args += ['--data-dir', body.data_dir]
+        if body.output_dir:
+            args += ['--output-dir', body.output_dir]
+        if db_path:
+            args += ['--db', str(db_path)]
+        return _probe_mcp_subprocess(command, args)
+
+    try:
+        import mcp
+
+        from ...core.session import SessionStore
+        from ...mcp import create_mcp_server
+
+        async def _probe() -> MCPTestResponse:
+            server = create_mcp_server(
+                store=SessionStore(),
+                db_path=db_path,
+                data_root=body.data_dir,
+                output_root=body.output_dir,
+            )
+            async with mcp.Client(server) as client:
+                tools = (await client.list_tools()).tools
+                resources = (await client.list_resources()).resources
+                prompts = (await client.list_prompts()).prompts
+                nist = await client.call_tool('nist_status', {})
+                hb = (nist.structured_content or {}).get('handbook') or {}
+                nist_ready = bool(hb.get('exists')) and not hb.get('error')
+                return MCPTestResponse(
+                    ok=True,
+                    server_version=__version__,
+                    tool_count=len(tools),
+                    resource_count=len(resources),
+                    prompt_count=len(prompts),
+                    sample_tools=[t.name for t in tools[:6]],
+                    nist_ready=nist_ready,
+                )
+
+        return asyncio.run(_probe())
+    except Exception as exc:
+        return MCPTestResponse(ok=False, error=f'{type(exc).__name__}: {exc}')
 
 
 @router.get('/jobs', response_model=JobListResponse)

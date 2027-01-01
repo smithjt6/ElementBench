@@ -666,8 +666,20 @@ class TestStudies:
         assert submit(manifest_rows=[{'file': KEY}]).status_code == 400     # nothing labelled
         assert submit(manifest_rows=[]).status_code == 400
         assert submit(pattern=PATTERN, manifest_rows=[{'file': KEY}]).status_code == 422
+        assert submit(
+            manifest_rows=[{'file': KEY, 'element': 'Ce', 'sample': 'a', 'temperature': 300}],
+            temperatures=[300],
+        ).status_code == 422
         assert submit(pattern=PATTERN, recipe={'baseline': 'nope'}).status_code == 422
         assert client.get('/api/core/jobs').json()['jobs'] == []            # nothing was queued
+
+    def test_submit_manifest_dataset_with_temperatures_returns_400(self, client, root):
+        manifest_path = root / 'manifest.csv'
+        manifest_path.write_text(f'file,element,sample,temperature\n{KEY},Ce,a,300\n', encoding='utf-8')
+        ds = load(client, manifest_path)['dataset_id']
+        r = client.post('/api/libs/studies', json={'dataset_id': ds, 'temperatures': [300]})
+        assert r.status_code == 400 and 'temperatures' in r.text
+        assert client.get('/api/core/jobs').json()['jobs'] == []
 
     def test_failed_study_reports_the_reason(self, client, dataset, store):
         r = client.post('/api/libs/studies', json={'dataset_id': dataset, 'pattern': PATTERN,

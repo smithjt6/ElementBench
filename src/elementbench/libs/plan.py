@@ -39,7 +39,8 @@ def study_plan(folder: str | Path, pattern: str | None = None, manifest=None,
             such as 'Grid Location # 1-1', separated by ';'; empty = choose automatically).
         temperatures: the temperatures used in the study, e.g. [300, 350, 400]. Without it,
             `{temperature}` matches a stand-alone 3-digit number; with it, only these values,
-            even when glued to other digits ('Ce1400' -> 400).
+            even when glued to other digits ('Ce1400' -> 400). Only with `pattern`: a manifest
+            already states every file's temperature, so giving both raises.
 
     Returns:
         DataFrame with columns file, element, sample, temperature, use_columns
@@ -53,6 +54,10 @@ def study_plan(folder: str | Path, pattern: str | None = None, manifest=None,
     if (pattern is None) == (manifest is None):
         raise ValueError('give exactly one of pattern= (e.g. "{element}/{sample}/*{temperature}*") '
                          'or manifest= (CSV with file, element, sample, temperature)')
+    if manifest is not None and temperatures:
+        raise ValueError('temperatures= only works with pattern=; a manifest already gives every '
+                         "file's temperature. Leave temperatures out, or remove the rows you do "
+                         'not want from the manifest')
     plan = (_plan_from_pattern(folder, pattern, temperatures) if pattern is not None
             else _plan_from_manifest(folder, manifest))
 

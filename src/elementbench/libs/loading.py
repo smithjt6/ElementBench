@@ -5,8 +5,11 @@ What is inside a .tdms file
 ---------------------------
 The file is a table of columns (TDMS "channels"):
 
-    first column      the header: 31 parameter names, then the wavelengths (nm)
-    every other one   one stored spectrum: 31 parameter values, then the intensities
+    first column      the header: parameter names, then the wavelengths (nm)
+    every other one   one stored spectrum: parameter values, then the intensities
+
+The number of parameter rows differs between files (29 and 31 have been seen), so it is read
+from the header: the wavelengths start at its first numeric entry.
 
 Spectrum columns are named 'Grid Location # L-S', meaning location L, shot S.
 'Grid Location # 2-7' is the 7th shot at location 2.
@@ -42,7 +45,6 @@ from .plan import MANIFEST_SUFFIXES, read_manifest
 # ---------------------------------------------------------------- file format constants
 # Change these if your files use a different layout.
 
-N_PARAMS = 31                                              # parameter rows at the top of each column
 POSITION_PARAMS = ('X Position', 'Y Position', 'Z Position')  # stage position parameters
 LAYOUT = ('location', 'shot', 'shots_summed')              # columns this module adds to `acquisitions`
 _CHANNEL_NAME = re.compile(r'(\d+)-(\d+)\s*$')          # 'Grid Location # 2-7' -> 2, 7
@@ -280,15 +282,15 @@ class LIBSFile:
 
         Steps:
             1. Read every channel into a table.
-            2. The first column is the header: its first 31 rows are parameter names and
-               the rest are wavelengths.
-            3. Every other column is a spectrum: 31 parameter values, then intensities.
+            2. The first column is the header: the rows before its first number are
+               parameter names and the rest are wavelengths.
+            3. Every other column is a spectrum: parameter values, then intensities.
             4. Work out the location and shot of each spectrum (see `_layout`).
 
         Raises:
             ValueError: the file doesn't look like an Applied Spectra LIBS file. For
-                example it has no spectrum columns, it is too short, the wavelengths don't
-                increase, or a required parameter (Accumulate, Number Of Shots, X/Y/Z
+                example it has no spectrum columns, no parameter rows or no wavelengths, the
+                wavelengths don't increase, or a required parameter (Accumulate, Number Of Shots, X/Y/Z
                 Position) is missing.
 
         Warns:
@@ -298,12 +300,13 @@ class LIBSFile:
         file_path = Path(file_path)
         header_name, spec_names, df = cls._read_tdms_table(file_path)
 
-        wavelengths = pd.to_numeric(df[header_name].iloc[N_PARAMS:], errors="coerce")
+        n_params = _count_param_rows(df[header_name])
+        wavelengths = pd.to_numeric(df[header_name].iloc[n_params:], errors="coerce")
         if wavelengths.isna().any() or not wavelengths.is_monotonic_increasing:
             raise ValueError("rows after the parameter block are not an increasing wavelength axis")
 
-        param_names = _unique_names([str(n).lstrip("'") for n in df[header_name].iloc[:N_PARAMS]])
-        params = df[spec_names].iloc[:N_PARAMS].astype(float).set_axis(param_names).T
+        param_names = _unique_names([str(n).lstrip("'") for n in df[header_name].iloc[:n_params]])
+        params = df[spec_names].iloc[:n_params].astype(float).set_axis(param_names).T
 
         missing = {"Accumulate", "Number Of Shots", *POSITION_PARAMS} - set(params.columns)
         if missing:
@@ -318,7 +321,7 @@ class LIBSFile:
         acquisitions = pd.concat([_layout(file_path.name, params), params], axis=1)
         acquisitions.index.name = "spectrum"
 
-        spectra = df[spec_names].iloc[N_PARAMS:].astype(float)
+        spectra = df[spec_names].iloc[n_params:].astype(float)
         spectra.index = pd.Index(wavelengths.to_numpy(), name="wavelength_nm")
         return cls(spectra=spectra, acquisitions=acquisitions, path=file_path)
 
@@ -331,18 +334,14 @@ class LIBSFile:
             (header column name, list of spectrum column names, the table)
 
         Raises:
-            ValueError: there is no spectrum column, or the table is too short to hold
-                the 31 parameter rows plus at least one wavelength.
+            ValueError: there is no spectrum column.
         '''
         tdms = TdmsFile.read(file_path)
         channels = {ch.name: ch[:] for group in tdms.groups() for ch in group.channels()}
         if len(channels) < 2:
             raise ValueError("expected a header channel and at least one spectrum channel")
         header_name, *spec_names = channels
-        df = pd.DataFrame(channels)
-        if len(df) <= N_PARAMS:
-            raise ValueError(f"only {len(df)} rows; expected more than {N_PARAMS}")
-        return header_name, spec_names, df
+        return header_name, spec_names, pd.DataFrame(channels)
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -359,6 +358,24 @@ class LIBSFile:
 
 
 # ---------------------------------------------------------------- reading helpers
+def _count_param_rows(header: pd.Series) -> int:
+    '''
+    How many parameter rows come before the wavelengths: the position of the first number
+    in the header column.
+
+    Raises:
+        ValueError: the header has no numbers (no wavelengths), or starts with one (no
+            parameter names).
+    '''
+    is_number = pd.to_numeric(header, errors="coerce").notna().to_numpy()
+    if not is_number.any():
+        raise ValueError("no wavelengths found in the header column")
+    n_params = int(is_number.argmax())
+    if n_params == 0:
+        raise ValueError("no parameter names found before the wavelengths")
+    return n_params
+
+
 def _unique_names(names: list[str]) -> list[str]:
     '''
     Number the names that appear more than once, so every name is different.

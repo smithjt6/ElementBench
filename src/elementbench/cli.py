@@ -6,13 +6,12 @@
     elementbench paths          where elementbench keeps its files
     elementbench nist status    is the NIST database built, and how big is it
     elementbench nist build     build / top up the NIST database (user only, uses the network)
-
-`mcp` subcommand arrives with roadmap phase 5.
+    elementbench mcp            run the MCP server (for remote analysis)
 '''
 
 import argparse
 import sys
-
+from pathlib import Path
 from .core import paths
 from .nist import build, query
 
@@ -90,6 +89,22 @@ def _cmd_nist_status(args):
         print(f'  {table:20s} {n:>8,} rows')
     return 0
 
+def _cmd_mcp(args):
+    try:
+        from .mcp.server import run_stdio
+    except ImportError as e:
+        print(
+            f'error: MCP server dependencies missing ({e}). '
+            'Install with: pip install "elementbench[mcp]"',
+            file=sys.stderr,
+        )
+        return 2
+    if args.data_dir and not Path(args.data_dir).expanduser().is_dir():
+        print(f'error: --data-dir is not a folder: {args.data_dir}', file=sys.stderr)
+        return 2
+    run_stdio(db_path=args.db, data_root=args.data_dir, output_root=args.output_dir)
+    return 0
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='elementbench', description='ElementBench tools.')
@@ -137,6 +152,12 @@ def main(argv: list[str] | None = None) -> int:
     s = nist_sub.add_parser('status', help='show whether the database exists and its row counts')
     s.add_argument('--db', help='database file (default: the elementbench data folder)')
     s.set_defaults(func=_cmd_nist_status)
+
+    mcp = sub.add_parser('mcp', help='run the MCP server (for remote analysis)')
+    mcp.add_argument('--data-dir', help='only read data inside this folder (default: the elementbench data folder)')
+    mcp.add_argument('--output-dir', help='only save results inside this folder (default: the elementbench data folder)')
+    mcp.add_argument('--db', help='NIST database (default: the elementbench data folder)')
+    mcp.set_defaults(func=_cmd_mcp)
 
     args = parser.parse_args(argv)
     return args.func(args) or 0

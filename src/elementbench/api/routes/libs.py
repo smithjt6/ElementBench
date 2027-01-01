@@ -294,6 +294,7 @@ def submit_study(body: StudySubmitRequest, request: Request) -> JobSubmittedResp
 
     # 1. Labels: the request's rows, else a pattern, else the manifest the dataset came with.
     manifest: pd.DataFrame | None = None
+    manifest_name: str | None = None
     if body.manifest_rows is not None:
         manifest = pd.DataFrame([row.model_dump() for row in body.manifest_rows],
                                 columns=list(ManifestRow.model_fields))
@@ -302,7 +303,14 @@ def submit_study(body: StudySubmitRequest, request: Request) -> JobSubmittedResp
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail='No labels: give manifest_rows or a pattern, or load a manifest')
         manifest = data.labels.reset_index()
+        if isinstance(data.manifest, (str, Path)):
+            manifest_name = Path(data.manifest).name
     if manifest is not None:
+        if body.temperatures:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="temperatures only works with pattern; a manifest already gives every file's temperature",
+            )
         gaps = missing_labels(manifest)
         if gaps:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
@@ -317,7 +325,8 @@ def submit_study(body: StudySubmitRequest, request: Request) -> JobSubmittedResp
     def _study_job(progress, cancel_event):
         result = run_study(data.root, elements=body.elements, pattern=body.pattern, manifest=manifest,
                            temperatures=body.temperatures, recipe=body.recipe, db_path=db_path,
-                           progress=progress, cancel_event=cancel_event)
+                           progress=progress, cancel_event=cancel_event,
+                           manifest_name=manifest_name)
         # Only the id: the StudyResult itself belongs to the store's memory budget.
         return {'study_id': store.put_study(result, kind='libs', label=body.label, source=data.root)}
 

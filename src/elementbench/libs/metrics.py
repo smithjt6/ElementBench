@@ -18,7 +18,7 @@ EDGE_PTS = 2
 
 
 def detect_peaks(wl: np.ndarray, y: np.ndarray, min_prominence: float = 1.0,
-                 exclude=None) -> pd.DataFrame:
+                 exclude=None, saturated=None) -> pd.DataFrame:
     '''
     The peaks of one spectrum: every local maximum that stands out from its surroundings by
     at least `min_prominence` x the spectrum's median. On a raw (not continuum-corrected)
@@ -31,13 +31,19 @@ def detect_peaks(wl: np.ndarray, y: np.ndarray, min_prominence: float = 1.0,
         min_prominence: threshold, as a multiple of the median of `y`.
         exclude: pixels to flag, e.g. `processing.saturated_mask`, or (lo, hi) nm ranges.
             Peaks there are kept but marked, since their apex is the detector's ceiling.
+        saturated: boolean mask of the clipped pixels themselves, without padding (e.g.
+            `processing.saturated_pixels(f).any(axis=1)`). Flagged like `exclude`, and a peak
+            there is placed at the middle of its clipped run: the top is flat, so the highest
+            pixel is only noise and often sits at an edge. If several peaks share one run,
+            each keeps its own apex.
 
     Returns:
         DataFrame, one row per peak, sorted by wavelength:
-            wavelength_nm, intensity   at the apex
+            wavelength_nm              the apex, or the middle of a clipped run (`saturated`)
+            intensity                  at the apex
             prominence                 height above the higher of the two flanking valleys
             pixel                      index of the apex in `wl`
-            excluded                   True if the apex is an excluded pixel
+            excluded                   True if the apex is an excluded or saturated pixel
 
     Raises:
         ValueError: the median of `y` is not positive (e.g. a continuum-corrected spectrum),
@@ -50,9 +56,21 @@ def detect_peaks(wl: np.ndarray, y: np.ndarray, min_prominence: float = 1.0,
         raise ValueError(f'the median intensity is {median:g}; detect_peaks needs a spectrum '
                          'with a positive continuum (use the raw, not the corrected, spectrum)')
     idx, props = find_peaks(y, prominence=min_prominence * median)
-    return pd.DataFrame({'wavelength_nm': wl[idx], 'intensity': y[idx],
+    clipped = exclusion_mask(wl, saturated)
+    return pd.DataFrame({'wavelength_nm': _peak_positions(wl, idx, clipped), 'intensity': y[idx],
                          'prominence': props['prominences'], 'pixel': idx,
-                         'excluded': exclusion_mask(wl, exclude)[idx]})
+                         'excluded': (exclusion_mask(wl, exclude) | clipped)[idx]})
+
+
+def _peak_positions(wl: np.ndarray, idx: np.ndarray, clipped: np.ndarray) -> np.ndarray:
+    '''Wavelength of each peak: its apex, or the middle of the clipped run it alone sits on.'''
+    pos = wl[idx]
+    edges = np.flatnonzero(np.diff(np.r_[False, clipped, False].astype(int)))
+    for first, end in zip(edges[::2], edges[1::2]):                 # run = first .. end - 1
+        inside = np.flatnonzero((idx >= first) & (idx < end))
+        if len(inside) == 1:
+            pos[inside] = (wl[first] + wl[end - 1]) / 2
+    return pos
 
 
 def total_area(wl: np.ndarray, corrected: np.ndarray, exclude=None) -> float:

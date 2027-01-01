@@ -111,6 +111,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/mcp-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Core Mcp Info
+         * @description Return the detected local MCP command/args and default folders for the Settings UI.
+         */
+        get: operations["core_mcp_info_api_core_mcp_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/core/mcp-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Core Mcp Test
+         * @description Run a live smoke check of the local ElementBench MCP 2.0 server (plain `def`, thread pool).
+         */
+        post: operations["core_mcp_test_api_core_mcp_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/status": {
         parameters: {
             query?: never;
@@ -881,6 +921,59 @@ export interface components {
              */
             total_row: "Total" | "Total (excl. sat.)";
         };
+        /** MCPInfoResponse */
+        MCPInfoResponse: {
+            /** Available */
+            available: boolean;
+            /** Base Args */
+            base_args: string[];
+            /** Command */
+            command: string;
+            /** Default Data Dir */
+            default_data_dir: string;
+            /** Default Output Dir */
+            default_output_dir: string;
+            /** Install Hint */
+            install_hint?: string | null;
+        };
+        /** MCPTestRequest */
+        MCPTestRequest: {
+            /** Data Dir */
+            data_dir?: string | null;
+            /** Output Dir */
+            output_dir?: string | null;
+        };
+        /** MCPTestResponse */
+        MCPTestResponse: {
+            /** Error */
+            error?: string | null;
+            /**
+             * Nist Ready
+             * @default false
+             */
+            nist_ready: boolean;
+            /** Ok */
+            ok: boolean;
+            /**
+             * Prompt Count
+             * @default 0
+             */
+            prompt_count: number;
+            /**
+             * Resource Count
+             * @default 0
+             */
+            resource_count: number;
+            /** Sample Tools */
+            sample_tools?: string[];
+            /** Server Version */
+            server_version?: string | null;
+            /**
+             * Tool Count
+             * @default 0
+             */
+            tool_count: number;
+        };
         /**
          * ManifestRow
          * @description One file of a draft manifest; labels are None until filled in.
@@ -1353,6 +1446,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    core_mcp_info_api_core_mcp_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPInfoResponse"];
+                };
+            };
+        };
+    };
+    core_mcp_test_api_core_mcp_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MCPTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPTestResponse"];
                 };
             };
             /** @description Validation Error */

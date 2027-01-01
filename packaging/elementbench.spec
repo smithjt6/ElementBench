@@ -15,8 +15,22 @@ APP_ROOT = REPO_ROOT / 'src' / 'elementbench' / 'app'
 STATIC_DIR = APP_ROOT / 'static'
 ASSETS_DIR = APP_ROOT / 'assets'
 DOCS_DIR = REPO_ROOT / 'src' / 'elementbench' / 'docs'
+SKILLS_DIR = REPO_ROOT / 'src' / 'elementbench' / 'mcp' / 'skills'
 ICON_PATH = ASSETS_DIR / 'icon.ico'
 SPLASH_PATH = ASSETS_DIR / 'splash.png'
+
+EXCLUDES = [
+        'streamlit',
+        'matplotlib',
+        'plotly',
+        'pyarrow',
+        'pytest',
+        'IPython',
+        'jupyter',
+        'notebook',
+        'tkinter',
+        '_tkinter',
+    ]
 
 if not (STATIC_DIR / 'index.html').is_file():
     raise SystemExit(
@@ -28,7 +42,9 @@ datas = [
     (str(ASSETS_DIR), 'elementbench/app/assets'),
     (str(DOCS_DIR), 'elementbench/docs'),
 ]
+
 binaries = []
+
 hiddenimports = [
     'uvicorn.logging',
     'uvicorn.loops',
@@ -67,22 +83,26 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[
-        'streamlit',
-        'matplotlib',
-        'plotly',
-        'pyarrow',
-        'pytest',
-        'IPython',
-        'jupyter',
-        'notebook',
-        'tkinter',
-        '_tkinter',
-    ],
+    excludes=EXCLUDES,
     noarchive=False,
 )
 
 pyz = PYZ(a.pure)
+
+mcp_a = Analysis(
+    [str(REPO_ROOT / 'packaging' / 'mcp_entry.py')],
+    pathex=[str(REPO_ROOT / 'src')],
+    binaries=[],
+    datas=[
+        (str(DOCS_DIR), 'elementbench/docs'),
+        (str(SKILLS_DIR), 'elementbench/mcp/skills'),
+    ],
+    hiddenimports=['nptdms', 'openpyxl', 'anyio._backends._asyncio']
+    + collect_submodules('pybaselines'),
+    excludes=EXCLUDES,
+    noarchive=False,
+)
+mcp_pyz = PYZ(mcp_a.pure)
 
 splash = Splash(
     str(SPLASH_PATH),
@@ -113,10 +133,27 @@ exe = EXE(
     icon=str(ICON_PATH) if ICON_PATH.is_file() else None,
 )
 
+mcp_exe = EXE(
+    mcp_pyz,
+    mcp_a.scripts,
+    [],
+    exclude_binaries=True,
+    name='elementbench-mcp',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+    icon=str(ICON_PATH) if ICON_PATH.is_file() else None,
+)
+
 coll = COLLECT(
     exe,
+    mcp_exe,
     a.binaries,
     a.datas,
+    mcp_a.binaries,
+    mcp_a.datas,
     splash.binaries,
     strip=False,
     upx=False,

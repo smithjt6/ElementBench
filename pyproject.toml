@@ -27,7 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
 desktop = ["elementbench[api]", "pywebview>=5.0"]
-mcp = ["mcp>=1.0"]
+mcp = ["mcp>=2.0"]
 dev = [
     "pytest>=7",
     "httpx2>=2.0",         # Starlette TestClient backend (httpx is deprecated in Starlette 1.10+)
@@ -51,7 +51,7 @@ where = ["src"]
 include = ["elementbench*"]
 
 [tool.setuptools.package-data]
-elementbench = ["docs/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
+elementbench = ["docs/*/*.md", "mcp/skills/*/*.md", "app/static/*", "app/static/assets/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

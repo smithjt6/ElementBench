@@ -30,6 +30,7 @@ CE_LINES = [395.2545, 399.9237, 418.6596]
 PATTERN = '{element}/{sample}/*{temperature}*'
 KEY = 'Ce/1_wt%/Ce_1_300C.tdms'
 
+EXPECTED_CORE_TOOLS = {'core.list_guides', 'core.get_guide'}
 EXPECTED_NIST_TOOLS = {'nist.status', 'nist.elements', 'nist.strong_lines', 'nist.lines_near', 'nist.build'}
 EXPECTED_LIBS_TOOLS = {
     'libs.list_baselines', 'libs.load_dataset', 'libs.list_datasets', 'libs.unload_dataset',
@@ -68,7 +69,7 @@ class TestRegistryStructure:
     def test_expected_tools_registered_with_valid_json_schemas(self, reg):
         all_specs = reg.list(max_tier=ToolTier.USER_ONLY)
         names = {s.name for s in all_specs}
-        assert names == EXPECTED_NIST_TOOLS | EXPECTED_LIBS_TOOLS
+        assert names == EXPECTED_CORE_TOOLS | EXPECTED_NIST_TOOLS | EXPECTED_LIBS_TOOLS
 
         schemas = reg.schemas(max_tier=ToolTier.USER_ONLY)
         # Every schema must be strictly JSON-serializable and carry input/output schemas
@@ -82,7 +83,7 @@ class TestRegistryStructure:
     def test_tier3_isolated_from_mcp_tools(self, reg):
         mcp_names = {s.name for s in reg.mcp_tools()}
         assert 'nist.build' not in mcp_names
-        assert mcp_names == (EXPECTED_NIST_TOOLS | EXPECTED_LIBS_TOOLS) - {'nist.build'}
+        assert mcp_names == (EXPECTED_CORE_TOOLS | EXPECTED_NIST_TOOLS | EXPECTED_LIBS_TOOLS) - {'nist.build'}
 
         # Default lookup fails closed (MCP_MAX_TIER)
         with pytest.raises(KeyError):
@@ -103,7 +104,7 @@ class TestRegistryStructure:
 
     def test_core_and_tool_bindings_obey_import_rule(self):
         root = Path(__file__).parents[1] / 'src' / 'elementbench'
-        for rel in ('core/tables.py', 'nist/tools.py', 'libs/tools.py', 'tools.py'):
+        for rel in ('core/tables.py', 'core/doc_tools.py', 'nist/tools.py', 'libs/tools.py', 'tools.py'):
             tree = ast.parse((root / rel).read_text(encoding='utf-8'))
             imported = set()
             for node in ast.walk(tree):

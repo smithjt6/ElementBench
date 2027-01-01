@@ -184,6 +184,29 @@ def test_not_a_libs_file_raises(tmp_path):
         LIBSFile.from_tdms(path)
 
 
+@pytest.mark.parametrize('n_params', [9, 29, 31])
+def test_parameter_row_count_is_read_from_the_file(tmp_path, n_params):
+    y = synth_spectrum({'B 400.00': 100.0})
+    f = LIBSFile.from_tdms(write_tdms(tmp_path / 'a.tdms', y, n_cols=1, shots=1, n_params=n_params))
+    np.testing.assert_allclose(f.wavelengths, WL)          # no pixel lost or gained
+    np.testing.assert_allclose(f.spectra.iloc[:, 0], y * 0.99)   # write_tdms scales column 0
+    assert len(f.params) == n_params - 3                   # stage positions are kept apart
+    assert not pd.to_numeric(f.params.index, errors='coerce').notna().any()
+
+
+@pytest.mark.parametrize('header, match', [
+    (["'Accumulate", "'Energy", "'Gas Type"], 'no wavelengths'),
+    (['400.0', '400.1', '400.2'], 'no parameter names'),
+])
+def test_header_without_both_parameters_and_wavelengths_raises(tmp_path, header, match):
+    path = tmp_path / 'bad.tdms'
+    with TdmsWriter(str(path)) as w:
+        w.write_segment([ChannelObject('G', 'Wavelength', np.array(header)),
+                         ChannelObject('G', 'Grid Location # 1-1', np.arange(3.0))])
+    with pytest.raises(ValueError, match=match):
+        LIBSFile.from_tdms(path)
+
+
 def test_decreasing_wavelengths_raise(tmp_path):
     path = write_tdms(tmp_path / 'rev.tdms', synth_spectrum({})[::-1], wl=WL[::-1])
     with pytest.raises(ValueError, match='wavelength axis'):

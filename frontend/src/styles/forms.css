@@ -153,3 +153,43 @@
 .cell-input-num {
   max-width: 100px;
 }
+
+.mcp-client-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mcp-snippet-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mcp-code {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  background: #0b1016;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  user-select: all;
+}
+
+.mcp-code code {
+  background: transparent;
+  padding: 0;
+  color: var(--text);
+}
+
+.mcp-cli-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}

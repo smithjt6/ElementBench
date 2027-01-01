@@ -52,6 +52,16 @@ def test_plan_needs_exactly_one_source(study):
         study_plan(study, pattern=PATTERN, manifest='m.csv')
 
 
+def test_temperatures_with_a_manifest_is_an_error(study, nist_db):
+    '''They were once ignored but still written to settings.json, as if they had been used.'''
+    manifest = study_plan(study, pattern=PATTERN)
+    with pytest.raises(ValueError, match='only works with pattern'):
+        study_plan(study, manifest=manifest, temperatures=[999])
+    with pytest.raises(ValueError, match='only works with pattern'):
+        run_study(study, manifest=manifest, temperatures=[300, 350, 400], db_path=nist_db)
+    assert len(study_plan(study, manifest=manifest)) == 6
+
+
 def test_plan_rejects_unmatched_and_duplicate_files(study):
     write_tdms(study / 'Ce' / 's1' / 'notes.tdms', ce_spectrum(1), wl=WL)
     with pytest.raises(ValueError, match='do not match the pattern'):

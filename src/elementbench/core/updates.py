@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -47,6 +48,16 @@ def is_newer_version(latest: str, current: str) -> bool:
     return lat > cur
 
 
+def _ssl_context() -> ssl.SSLContext:
+    '''Prefer certifi's CA bundle when available so frozen PyInstaller builds validate HTTPS cleanly.'''
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
 def check_for_update(
     current_version: str,
     *,
@@ -62,7 +73,7 @@ def check_for_update(
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
             payload = json.loads(resp.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -84,13 +95,14 @@ def check_for_update(
             error=f'GitHub returned HTTP {exc.code}',
         )
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        detail = getattr(exc, 'reason', None) or str(exc) or type(exc).__name__
         return UpdateStatus(
             current_version=current_version,
             latest_version=None,
             update_available=False,
             release_url=RELEASES_PAGE_URL,
             release_notes_url=RELEASES_PAGE_URL,
-            error=f'Could not check for updates ({type(exc).__name__})',
+            error=f'Could not check for updates ({type(exc).__name__}: {detail})',
         )
 
     tag = str(payload.get('tag_name') or '').strip()

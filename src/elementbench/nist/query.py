@@ -22,6 +22,24 @@ from ..core.paths import nist_db_path
 
 TABLES = ('atomic_data', 'strong_lines', 'persistent_lines', 'energy_levels', 'bibliographic_refs')
 
+REQUIRED_COLUMNS: dict[str, set[str]] = {
+    'atomic_data': {'species', 'element', 'ion_stage', 'atomic_number', 'atomic_weight'},
+    'strong_lines': {'element', 'species', 'wavelength_A', 'medium', 'wavelength_air_A', 'intensity'},
+    'persistent_lines': {'species', 'element', 'wavelength_A', 'medium', 'wavelength_air_A'},
+    'energy_levels': {'species', 'element', 'energy_cm1'},
+    'bibliographic_refs': {'element', 'ref_code', 'citation'},
+}
+
+
+def _missing_schema_columns(con: sqlite3.Connection) -> list[str]:
+    '''Return any required columns missing from an older/partial NIST Handbook SQLite schema.'''
+    missing: list[str] = []
+    for table, required in REQUIRED_COLUMNS.items():
+        cols = {row[1] for row in con.execute(f'PRAGMA table_info({table})').fetchall()}
+        for col in sorted(required - cols):
+            missing.append(f'{table}.{col}')
+    return missing
+
 
 class NISTDatabaseMissing(FileNotFoundError):
     '''The NIST database has not been built (or is not where it was expected).'''
@@ -62,6 +80,14 @@ def database_info(db_path: str | Path | None = None) -> dict:
         with closing(connect(path)) as con:
             info['elements'] = con.execute('SELECT COUNT(*) FROM crawl_log').fetchone()[0]
             info['rows'] = {t: con.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in TABLES}
+            missing = _missing_schema_columns(con)
+            if missing:
+                info.pop('elements', None)
+                info.pop('rows', None)
+                info['error'] = (
+                    f"Outdated NIST database schema (missing {', '.join(missing)}). "
+                    'Rebuild with `elementbench nist build --force`.'
+                )
     except sqlite3.Error as exc:
         info.pop('elements', None)
         info['error'] = f'{type(exc).__name__}: {exc}'

@@ -8,6 +8,7 @@ Subpackages:
     icpms  ICP-MS (Agilent 7000) placeholder namespace
     api    local-only FastAPI backend (behind `[api]` extra)
     app    native pywebview desktop launcher (behind `[desktop]` extra)
+    mcp    local MCP 2.0 server over stdio with bundled skills (behind `[mcp]` extra)
 '''
 
-__version__ = '0.3.0'
+__version__ = '0.4.0'
