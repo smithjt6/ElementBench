@@ -152,6 +152,8 @@ mapped to the 5 overarching phases.
 - [x] **Transparent line detection & selection explanations (v1 — Handbook)** (`LineSelectionPanel` showing chosen vs rejected lines, exact reasons, filter pills, and click-to-zoom peak inspection).
 - [ ] **Future UI/UX & flexible multi-element recipes**: support customizable recipes & multi-element samples (e.g. alloys like 6061 Al / stainless steel where one sample tracks many target elements simultaneously, relaxing the single-element-per-sample study manifest rule).
 - [ ] **Future high-priority spectroscopy feature — Blank matrix background & multi-file corrected comparison** (designate a blank matrix `.tdms` file/shot as a physical background spectrum to subtract from or overlay against sample shots, and compare baseline-corrected spectra across multiple files side-by-side in Inspect).
+- [ ] **One-click in-app self-update (Windows installed builds, Tier 3 UI-only)**: upload `SHA256SUMS.txt` alongside `Setup.exe` in `desktop-windows.yml`, stream-download & verify the installer's SHA-256 checksum via a background `JobRunner` progress bar, launch `Setup.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`, and exit cleanly so Inno Setup upgrades in-place and relaunches automatically (keeping the existing Download link as fallback for portable `.zip` / `pip` installs).
+- [ ] **Publication-grade figure export & Save As dialog**: replace reliance on Plotly's silent dark-mode camera download (`Downloads\newplot.png`) with an **Export figure…** dialog + native `DesktopBridge.save_file()` picker (and optional default figure-export folder in Settings) supporting **Publication Light** (white background, print-ready typography/colorblind-safe palette) vs. Dark theme, **vector (`SVG` / `PDF`)** and **high-DPI `PNG` (300/600 DPI)**, journal/slide aspect presets, and a confirmation showing the exact saved path.
 
 ---
 
@@ -255,12 +257,53 @@ mapped to the 5 overarching phases.
 
 ---
 
-## `v0.5.0` — Connect an AI App (Easy MCP Setup)
-*Starts after `v0.4.0` ships.*
+## `v0.5.0` — NIST ASD Database & Unified Citations (`feat/nist-asd`)
+*Branch: `feat/nist-asd` → merge into `feats` → `main` → tag `v0.5.0`.*
 
-**Goal**: a researcher who never opens a config file can connect ElementBench to their AI app.
-The setup lives in ElementBench, not the installer, so they can change folders or add another app later.
-The installer's last page already offers to open ElementBench.
+**Goal**: build a separate local `nist_asd.sqlite` database alongside `nist_handbook.sqlite`
+(stages I–II, 180–1100 nm lines + full energy levels) for richer peak labeling, atomic physics
+metadata, and complete per-record bibliographic citations in both the UI and MCP — laying the
+groundwork for Saha-Boltzmann scoring in Milestone 8.
+
+- [x] **Commit 1 — Fixtures + ASD Lines Fetcher, Schema & Parser (`asd_build.py`)**
+  - Capture 5 real offline fixtures under `tests/fixtures/nist_asd/` (`H I-II`, `Al I-II`,
+    `Ce I-II`, `Gd I-II`, and `Fm I-II` `"No lines are available"` HTML).
+  - Add `nist_asd_db_path()` and `nist_asd_cache_dir()` to `core/paths.py`.
+  - Build `PoliteASDFetcher` (safe Windows cache filenames, 60s timeout, `>= 1.0s` delay, 3
+    outcomes: valid TSV header → cache & parse; `"No lines are available"` HTML → log 0 lines;
+    anything else → raise without caching) and `init_asd_db()` (`build_meta`, `asd_crawl_log`
+    keyed by `(element, ion_stage, dataset)`, `asd_lines` with `wl_ritz_flags`, `ei_flags`,
+    `ek_flags`, `unc_obs_nm`, `unc_ritz_nm`, `transition_type`, `has_aki`, cm⁻¹ energies, and
+    2 initial indexes).
+  - Implement `_split_value_flags()` and `parse_asd_lines(text, element, default_stage)`.
+- [ ] **Commit 2a — ASD Read-Only Queries, CLI Build & Profiling Hook**
+  - Add `asd_query.py` (`asd_database_info` with `PRAGMA table_info`, `asd_elements`, `asd_lines`,
+    `asd_lines_near`, converting cm⁻¹ → eV on query; Handbook remains default for `select_lines`).
+  - Wire `elementbench nist build --source asd`, `elementbench nist status` (both DBs), and ASD
+    query timing in `scripts/profile_pipeline.py`.
+- [ ] **Commit 2b — FastAPI, MCP Tools & Desktop UI Integration**
+  - Enable `source='asd'` on `POST /api/nist/build`, `GET /api/nist/lines`, `GET /api/nist/status`;
+    register Tier-0 `nist.asd_lines` tool; activate Settings ASD builder card + Handbook/ASD
+    toggle in `NistTablesPage`.
+- [ ] **Commit 3 — Unified Citations & Expandable Bottom Citations Drawer (Handbook + ASD)**
+  - Tokenize ASD raw refs into `asd_refs` (`PRIMARY KEY (db_kind, db_id)`) + `asd_line_refs`
+    (nullable `db_id` + `comment_code`, `element`, `ion_stage` for bare `c40` / `u36,LS`); fetch
+    each unique base reference once during build (zero runtime network calls).
+  - Add `GET /api/nist/citations` + Tier-0 `nist.citations` tool (auto-exposed to MCP).
+  - Build the clickable, collapsible bottom **Citations & Attribution** drawer (NIST Handbook /
+    ASD dataset citations + per-record literature refs + `CITATION.cff`, Copy text / BibTeX).
+- [ ] **Commit 4 — ASD Energy Levels (`energy1.pl`)**
+  - Fetch & parse all levels for stages I–II (separate `Prefix`/`Suffix` columns, direct `g`,
+    multiple `Limit` rows, blank energies), add `asd_levels()` + lowest-limit helper for
+    Milestone 8 Saha-Boltzmann partition functions.
+
+---
+
+## Post-`v0.5.0` — One-Click AI App Packaging (`.mcpb` / Deep Links)
+*Follow-on to the Settings → Connect an AI Assistant (MCP 2.0) panel shipped in `v0.4.0`.*
+
+**Goal**: a researcher who never opens a config file can connect ElementBench to Claude Desktop
+(and optionally Cursor / VS Code) in one click.
 
 - [ ] **Chunk 6.1 — Feasibility checks (no product code)**
   - Can a Claude Desktop `.mcpb` start the installed `elementbench-mcp.exe`? The MCPB docs only show
@@ -271,17 +314,7 @@ The installer's last page already offers to open ElementBench.
   - Check the current setup method for Cursor, VS Code, Codex and Gemini CLI against their own docs.
   - *Done when*: the answers and links to the docs are recorded here.
 
-- [ ] **Chunk 6.2 — "Connect an AI app" panel in Settings**
-  - Pick the spectra and results folders with the existing `pickFolder()`; remember both choices.
-  - Choose an app from a list, then show its exact settings with a Copy button and short steps. Include
-    an "Other app" choice for any client that runs local (stdio) servers.
-  - Fill in the path of the installed `elementbench-mcp.exe` automatically, including custom install folders.
-  - **Test connection** button: start the server with those folders, list its tools, and report the NIST
-    database status and whether the spectra folder contains any `.tdms` files.
-  - Link to the panel from the end of the first-launch NIST setup.
-  - UI-only, never exposed as an MCP tool: a model must not be able to widen its own folder access.
-  - *Done when*: copied settings work in Claude Desktop and one other client, with tests for paths
-    containing spaces and for each settings format.
+- [x] **Chunk 6.2 — "Connect an AI app" panel in Settings** *(shipped in `v0.4.0`: `McpSetupCard.tsx`, `GET /api/core/mcp-info`, `POST /api/core/mcp-test`, Claude/OpenAI/Gemini/Other presets, `pickFolder()`, Copy button, and live Test button; follow-up: persist remembered folders and link from first-launch NIST modal)*
 
 - [ ] **Chunk 6.3 — One-click Claude Desktop setup**
   - `scripts/build_exe.py` builds the `.mcpb` (version from `__version__`, two required folder pickers),
@@ -293,9 +326,9 @@ The installer's last page already offers to open ElementBench.
 - [ ] **Chunk 6.4 — One-click Cursor and VS Code setup** *(only if researchers use them)*
   - Use their install links if Chunk 6.1 confirms them; otherwise the Copy button is enough.
 
-- [ ] **Chunk 6.5 — Researcher guide and tag `v0.5.0`**
+- [ ] **Chunk 6.5 — Researcher guide**
   - Short bundled guide: connect, first questions to ask, and how to change folders.
-  - Have someone who isn't technical follow it unaided, and fix whatever stops them before tagging.
+  - Have someone who isn't technical follow it unaided, and fix whatever stops them.
 
 **Out of scope**: browser-only chat apps that can't start a program on the PC. They would need a hosted
 server, which conflicts with the local-only design.

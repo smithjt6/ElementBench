@@ -89,5 +89,15 @@ def nist_db_path() -> Path:
 
 
 def nist_cache_dir() -> Path:
-    '''Default folder for the raw NIST pages kept by the builder (lets rebuilds skip the network).'''
+    '''Default folder for the raw NIST Handbook pages kept by the builder (lets rebuilds skip the network).'''
     return data_dir() / 'nist_cache'
+
+
+def nist_asd_db_path() -> Path:
+    '''Default location of the separate NIST ASD SQLite database (never touches Handbook).'''
+    return data_dir() / 'nist_asd.sqlite'
+
+
+def nist_asd_cache_dir() -> Path:
+    '''Default folder for raw NIST ASD TSV responses (safe Windows filenames, lets rebuilds skip the network).'''
+    return data_dir() / 'nist_cache' / 'asd'
