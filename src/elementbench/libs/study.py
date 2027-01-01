@@ -219,7 +219,8 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
               total_row: str = TOTAL_EXCL, scatter: bool = True,
               db_path: str | Path | None = None, progress: Progress | None = None,
               recipe: LIBSRecipe | None = None,
-              cancel_event: threading.Event | None = None) -> StudyResult:
+              cancel_event: threading.Event | None = None,
+              manifest_name: str | None = None) -> StudyResult:
     '''
     Runs a complete temperature study on a folder of Applied Spectra .tdms files.
 
@@ -308,11 +309,15 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
     if progress is not None:
         progress(total, total, 'Done')
 
+    manifest_label = (
+        manifest_name if manifest_name is not None
+        else str(manifest) if isinstance(manifest, (str, Path))
+        else ('DataFrame' if manifest is not None else None)
+    )
     settings = {'schema_version': SCHEMA_VERSION, 'instrument': 'libs',
                 'elementbench': __version__, 'created': datetime.now().isoformat(timespec='seconds'),
                 'folder': str(folder.resolve()), 'pattern': pattern,
-                'manifest': str(manifest) if isinstance(manifest, (str, Path)) else
-                            ('DataFrame' if manifest is not None else None),
+                'manifest': manifest_label,
                 'temperatures': list(temperatures) if temperatures else None,
                 'elements': elements, 'baseline': baseline, 'baseline_params': baseline_params,
                 'chosen_lines': chosen or None, 'ref': ref, 'n_lines': n_lines,

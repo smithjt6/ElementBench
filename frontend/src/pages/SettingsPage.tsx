@@ -15,6 +15,7 @@ import {
 import { ApiError, streamJobEvents, type JobStatusResponse } from '../api/http';
 import { parseElementSymbols } from '../api/nistFilter';
 import { getNistStatus, startNistBuild, type NISTStatusResponse } from '../api/nist';
+import { McpSetupCard } from '../components/McpSetupCard';
 
 interface SettingsPageProps {
   coreStatus: CoreStatusResponse | null;
@@ -281,6 +282,12 @@ export function SettingsPage({
                 <code>{nistStatus.handbook.path}</code>
               </p>
               {nistStatus.handbook.exists ? (
+                nistStatus.handbook.error ? (
+                  <p>
+                    <span className="status-badge status-offline">Needs rebuild</span>{' '}
+                    <span className="muted">{nistStatus.handbook.error}</span>
+                  </p>
+                ) : (
                 <>
                   <p>
                     <span className="status-badge status-ok">Ready</span>{' '}
@@ -297,6 +304,7 @@ export function SettingsPage({
                     </div>
                   )}
                 </>
+                )
               ) : (
                 <p>
                   <span className="status-badge status-offline">Not built yet</span>
@@ -390,6 +398,9 @@ export function SettingsPage({
           </div>
         )}
       </section>
+
+      {/* Connect an AI Assistant (MCP 2.0) */}
+      <McpSetupCard />
     </div>
   );
 }

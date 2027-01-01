@@ -157,6 +157,10 @@ class FillDraftManifestIn(BaseModel):
 class FillDraftManifestOut(BaseModel):
     rows: list[ManifestRowIn]
     missing: dict[str, list[str]]
+    warnings: list[str] = Field(
+        default_factory=list,
+        description='Hints when files did not match the pattern (e.g. glued temperature digits).',
+    )
 
 
 class DetectPeaksIn(BaseModel):
@@ -197,6 +201,13 @@ class RunStudyIn(BaseModel):
         'Not allowed with a manifest or manifest_rows, which already give them.'))
     elements: list[str] | None = None
     label: str | None = None
+    include_tables: bool = Field(
+        default=False,
+        description=(
+            'If True, include full plan, overview, areas, r_direct, scatter, and candidate '
+            'line_tables (large). Default False returns a compact summary plus r_rel.'
+        ),
+    )
 
     @model_validator(mode='after')
     def _one_label_source(self) -> 'RunStudyIn':
@@ -208,23 +219,25 @@ class RunStudyIn(BaseModel):
 
 
 class StudyTablesOut(BaseModel):
-    plan: TableResponse
-    overview: TableResponse
-    areas: TableResponse
-    r_direct: TableResponse
     r_rel: TableResponse
-    scatter: TableResponse
+    plan: TableResponse | None = None
+    overview: TableResponse | None = None
+    areas: TableResponse | None = None
+    r_direct: TableResponse | None = None
+    scatter: TableResponse | None = None
 
 
 class StudyOut(BaseModel):
     study_id: str
+    summary: str
     settings: dict[str, Any]
     notes: list[str]
     samples: list[str]
     temperatures: dict[str, list[float]]
     lines: dict[str, dict[str, float]]
     skipped_lines: dict[str, list[str]]
-    line_tables: dict[str, TableResponse]
+    tables_included: bool = False
+    line_tables: dict[str, TableResponse] = Field(default_factory=dict)
     tables: StudyTablesOut
 
 
@@ -238,11 +251,28 @@ class StudyIdIn(BaseModel):
     study_id: StudyId
 
 
+class GetStudyIn(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    study_id: StudyId
+    include_tables: bool = Field(
+        default=False,
+        description=(
+            'If True, include full plan, overview, areas, r_direct, scatter, and candidate '
+            'line_tables (large). Default False returns a compact summary plus r_rel.'
+        ),
+    )
+
+
 class SaveStudyIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     study_id: StudyId
     out_dir: str = Field(min_length=1, description='Output folder (must not be inside raw data folder)')
+    overwrite: bool = Field(
+        default=False,
+        description='Set True to allow overwriting files inside an existing non-empty folder.',
+    )
 
 
 class SaveStudyOut(BaseModel):
@@ -258,21 +288,48 @@ _LOAD_LOCK = threading.Lock()
 # --------------------------------------------------------------------------- #
 # Small lookup helpers (shared by the handlers below)
 # --------------------------------------------------------------------------- #
+def _format_available(items: list[str], *, empty_hint: str, max_show: int = 12) -> str:
+    if not items:
+        return empty_hint
+    shown = items[:max_show]
+    extra = f' (+{len(items) - max_show} more)' if len(items) > max_show else ''
+    return f'{shown}{extra}'
+
+
 def _get_libs_dataset(store: SessionStore, dataset_id: str) -> LoadLIBSData:
-    data = store.get_dataset(dataset_id)            # KeyError if missing
+    available = [e['id'] for e in store.list_datasets() if e['kind'] == 'libs']
+    try:
+        data = store.get_dataset(dataset_id)
+    except KeyError:
+        hint = _format_available(available, empty_hint='none — call libs_load_dataset first')
+        raise KeyError(f'Unknown dataset_id {dataset_id!r}. Loaded LIBS datasets: {hint}') from None
     if not isinstance(data, LoadLIBSData):
-        raise KeyError(f'Dataset {dataset_id!r} is not a LIBS dataset')
+        hint = _format_available(available, empty_hint='none — call libs_load_dataset first')
+        raise KeyError(f'Dataset {dataset_id!r} is not a LIBS dataset. Loaded LIBS datasets: {hint}')
     return data
 
 
 def _get_libs_file(store: SessionStore, dataset_id: str, file_key: str) -> LIBSFile:
-    return _get_libs_dataset(store, dataset_id)[file_key]
+    data = _get_libs_dataset(store, dataset_id)
+    try:
+        return data[file_key]
+    except KeyError:
+        hint = _format_available(list(data), empty_hint='none')
+        raise KeyError(
+            f'Unknown file_key {file_key!r} in dataset {dataset_id!r}. Available files ({len(data)}): {hint}'
+        ) from None
 
 
 def _get_libs_study(store: SessionStore, study_id: str) -> StudyResult:
-    result = store.get_study(study_id)              # KeyError if missing
+    available = [e['id'] for e in store.list_studies() if e['kind'] == 'libs']
+    try:
+        result = store.get_study(study_id)
+    except KeyError:
+        hint = _format_available(available, empty_hint='none — call libs_run_study first')
+        raise KeyError(f'Unknown study_id {study_id!r}. Available LIBS studies: {hint}') from None
     if not isinstance(result, StudyResult):
-        raise KeyError(f'Study {study_id!r} is not a LIBS study')
+        hint = _format_available(available, empty_hint='none — call libs_run_study first')
+        raise KeyError(f'Study {study_id!r} is not a LIBS study. Available LIBS studies: {hint}')
     return result
 
 
@@ -288,24 +345,30 @@ def _check_folder_files(folder: Path, data_root: Path, recursive: bool = True) -
     _check_listed_files((f for f in found if f.suffix.lower() == '.tdms'), folder, data_root)
 
 
-def _study_to_out(study_id: str, result: StudyResult) -> StudyOut:
+def _study_to_out(study_id: str, result: StudyResult, *, include_tables: bool = False) -> StudyOut:
+    tables = StudyTablesOut(
+        r_rel=dataframe_to_table(result.r_rel),
+        plan=dataframe_to_table(result.plan) if include_tables else None,
+        overview=dataframe_to_table(result.overview) if include_tables else None,
+        areas=dataframe_to_table(result.areas) if include_tables else None,
+        r_direct=dataframe_to_table(result.r_direct) if include_tables else None,
+        scatter=dataframe_to_table(result.scatter) if include_tables else None,
+    )
     return StudyOut(
         study_id=study_id,
+        summary=result.summary(),
         settings=result.settings,
         notes=result.notes,
         samples=result.samples,
         temperatures={sample: sorted(spectra) for sample, spectra in result.spectra.items()},
         lines=result.lines,
         skipped_lines=result.skipped_lines,
-        line_tables={el: dataframe_to_table(tbl) for el, tbl in result.line_tables.items()},
-        tables=StudyTablesOut(
-            plan=dataframe_to_table(result.plan),
-            overview=dataframe_to_table(result.overview),
-            areas=dataframe_to_table(result.areas),
-            r_direct=dataframe_to_table(result.r_direct),
-            r_rel=dataframe_to_table(result.r_rel),
-            scatter=dataframe_to_table(result.scatter),
+        tables_included=include_tables,
+        line_tables=(
+            {el: dataframe_to_table(tbl) for el, tbl in result.line_tables.items()}
+            if include_tables else {}
         ),
+        tables=tables,
     )
 
 
@@ -390,6 +453,16 @@ def register_libs_tools(
                 data = LoadLIBSData(path, recursive=inp.recursive)
 
         if not data:
+            if (
+                not is_manifest
+                and path.is_dir()
+                and not inp.recursive
+                and any(f.is_file() and f.suffix.lower() == '.tdms' for f in path.rglob('*'))
+            ):
+                raise ValueError(
+                    f'No .tdms files found directly in {inp.path!r}, but subfolders contain .tdms '
+                    'files — retry with recursive=True'
+                )
             raise ValueError(f'No .tdms files found in {inp.path!r}')
 
         dataset_id = active_store.put_dataset(data, kind='libs', label=inp.label, source=inp.path)
@@ -455,7 +528,23 @@ def register_libs_tools(
             ManifestRowIn.model_validate({str(name): cell_value(value) for name, value in row.items()})
             for row in draft.to_dict('records')
         ]
-        return FillDraftManifestOut(rows=rows, missing=missing_labels(draft))
+        missing = missing_labels(draft)
+        unmatched = [
+            r.file for r in rows
+            if r.element is None and r.sample is None and r.temperature is None
+        ]
+        fill_warnings: list[str] = []
+        if unmatched:
+            preview = ', '.join(unmatched[:5]) + (f' (+{len(unmatched) - 5} more)' if len(unmatched) > 5 else '')
+            hint = (
+                " If temperatures are glued to other digits (e.g. 'Ce1400.tdms'), pass "
+                'temperatures=[...] explicitly.'
+                if inp.temperatures is None else ''
+            )
+            fill_warnings.append(
+                f'{len(unmatched)} file(s) did not match pattern {inp.pattern!r} ({preview}).{hint}'
+            )
+        return FillDraftManifestOut(rows=rows, missing=missing, warnings=fill_warnings)
 
     @registry.register(
         'libs.detect_peaks',
@@ -490,6 +579,7 @@ def register_libs_tools(
         data = _get_libs_dataset(active_store, inp.dataset_id)
 
         manifest: pd.DataFrame | None = None
+        manifest_name: str | None = None
         if inp.manifest_rows is not None:
             manifest = pd.DataFrame(
                 [row.model_dump() for row in inp.manifest_rows],
@@ -499,6 +589,8 @@ def register_libs_tools(
             if data.labels is None:
                 raise ValueError('No labels: give manifest_rows or a pattern, or load a manifest')
             manifest = data.labels.reset_index()
+            if isinstance(data.manifest, (str, Path)):
+                manifest_name = Path(data.manifest).name
 
         if manifest is not None:
             gaps = missing_labels(manifest)
@@ -520,9 +612,10 @@ def register_libs_tools(
             temperatures=inp.temperatures,
             recipe=inp.recipe,
             db_path=nist_path,
+            manifest_name=manifest_name,
         )
         study_id = active_store.put_study(result, kind='libs', label=inp.label, source=data.root)
-        return _study_to_out(study_id, result)
+        return _study_to_out(study_id, result, include_tables=inp.include_tables)
 
     @registry.register(
         'libs.list_studies',
@@ -544,13 +637,16 @@ def register_libs_tools(
         'libs.get_study',
         tier=ToolTier.LOOK,
         namespace='libs',
-        description='Return settings, notes, selected lines, and ratio/area tables for a finished study.',
-        input_model=StudyIdIn,
+        description=(
+            'Return summary, settings, notes, selected lines, and r_rel for a finished study '
+            '(pass include_tables=True for full areas, scatter, and candidate line tables).'
+        ),
+        input_model=GetStudyIn,
         output_model=StudyOut,
     )
-    def libs_get_study(inp: StudyIdIn) -> StudyOut:
+    def libs_get_study(inp: GetStudyIn) -> StudyOut:
         result = _get_libs_study(active_store, inp.study_id)
-        return _study_to_out(inp.study_id, result)
+        return _study_to_out(inp.study_id, result, include_tables=inp.include_tables)
 
     @registry.register(
         'libs.unload_study',
@@ -579,7 +675,12 @@ def register_libs_tools(
     )
     def libs_save_study(inp: SaveStudyIn) -> SaveStudyOut:
         result = _get_libs_study(active_store, inp.study_id)
-        out_dir = inp.out_dir if write_root is None else resolve_inside(inp.out_dir, write_root, 'output')
+        out_dir = Path(inp.out_dir) if write_root is None else resolve_inside(inp.out_dir, write_root, 'output')
+        if not inp.overwrite and out_dir.exists() and any(out_dir.iterdir()):
+            raise FileExistsError(
+                f'Output folder {out_dir} is not empty. Pick a new folder or pass overwrite=True '
+                'to replace existing files.'
+            )
         written = result.save(out_dir)
         return SaveStudyOut(
             study_id=inp.study_id,

@@ -10,6 +10,9 @@ export type JobListResponse = components['schemas']['JobListResponse'];
 export type DocListResponse = components['schemas']['DocListResponse'];
 export type DocResponse = components['schemas']['DocResponse'];
 export type UpdateCheckResponse = components['schemas']['UpdateCheckResponse'];
+export type MCPInfoResponse = components['schemas']['MCPInfoResponse'];
+export type MCPTestRequest = components['schemas']['MCPTestRequest'];
+export type MCPTestResponse = components['schemas']['MCPTestResponse'];
 
 /** Check app version, data paths, and SessionStore memory stats. */
 export function getCoreStatus(): Promise<CoreStatusResponse> {
@@ -41,4 +44,17 @@ export function getDoc(docId: string): Promise<DocResponse> {
 /** Check GitHub Releases for a newer version (`GET /api/core/update-check`). */
 export function checkForUpdate(): Promise<UpdateCheckResponse> {
   return apiFetch<UpdateCheckResponse>('/api/core/update-check');
+}
+
+/** Detect the local MCP command, base arguments, and default folders (`GET /api/core/mcp-info`). */
+export function getMcpInfo(): Promise<MCPInfoResponse> {
+  return apiFetch<MCPInfoResponse>('/api/core/mcp-info');
+}
+
+/** Run a live handshake/smoke check against the local MCP server (`POST /api/core/mcp-test`). */
+export function testMcpServer(body: MCPTestRequest = {}): Promise<MCPTestResponse> {
+  return apiFetch<MCPTestResponse>('/api/core/mcp-test', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }

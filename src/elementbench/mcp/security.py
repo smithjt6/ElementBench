@@ -10,10 +10,11 @@ from typing import Sequence
 # Folder names may contain spaces, so an unquoted path has no certain end. When in doubt these
 # patterns hide too much rather than too little: a path runs to the end of the line, a colon or
 # a quote, unless it reaches a known file extension first.
-_START = (r"(?<![A-Za-z0-9:/\\])(?:"
-          r"(?:\\\\[?.]\\)?[A-Za-z]:[\\/]+"              # C:\ or \\?\C:\
-          r"|\\{2,}(?=[^\\/\s?.])"                       # \\server
-          r"|/(?=[^\s/]))")                              # /home
+_START = (r"(?:"
+          r"(?<![A-Za-z0-9:/\\])(?:\\\\[?.]\\)?[A-Za-z]:[\\/]+"  # C:\ or \\?\C:\
+          r"|(?<![A-Za-z0-9:/\\])\\{2,}(?=[^\\/\s?.])"           # \\server
+          r"|(?<![A-Za-z0-9:/\\}\]*])/(?=[A-Za-z0-9_.~-])"       # /home (not /{sample}/)
+          r")")
 _CHAR = (r"(?:(?!(?<![A-Za-z0-9])[A-Za-z]:[\\/])"        # stop where another drive path starts
          r"(?:[^\\/:*?\"'<>|\r\n]|(?<=\w)'(?=\w)))")     # an apostrophe only inside a word
 _FOLDERS = rf"(?:{_CHAR}+(?<!\s)[\\/]+)*"

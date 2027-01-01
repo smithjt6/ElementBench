@@ -255,3 +255,133 @@ def test_tool_schemas_guide_the_model(nist_db, tmp_path):
                              'study_id': 'libs_run_study'}.items():
             field = tool.input_schema.get('properties', {}).get(name)
             assert field is None or source in field['description'], (tool.name, name)
+
+
+class TestP2FrictionFixes:
+    def test_old_schema_nist_db_reports_error_in_database_info(self, tmp_path):
+        import sqlite3
+        from elementbench.nist.query import database_info
+
+        old_db = tmp_path / 'old_nist.sqlite'
+        with sqlite3.connect(old_db) as con:
+            con.executescript('''
+                CREATE TABLE crawl_log (element TEXT PRIMARY KEY);
+                CREATE TABLE atomic_data (species TEXT PRIMARY KEY, element TEXT, ion_stage TEXT, atomic_number INT, atomic_weight REAL);
+                CREATE TABLE strong_lines (element TEXT, species TEXT, wavelength_A REAL, intensity INT);
+                CREATE TABLE persistent_lines (species TEXT, element TEXT, wavelength_A REAL);
+                CREATE TABLE energy_levels (species TEXT, element TEXT, energy_cm1 REAL);
+                CREATE TABLE bibliographic_refs (element TEXT, ref_code TEXT, citation TEXT);
+                INSERT INTO crawl_log VALUES ('Ce');
+            ''')
+        info = database_info(old_db)
+        assert info['exists'] is True
+        assert 'Outdated NIST database schema' in info['error']
+        assert 'wavelength_air_A' in info['error']
+        assert 'elements' not in info
+
+    def test_nist_element_normalization_validation_and_lines_near_cap(self, nist_db):
+        from pydantic import ValidationError
+        from elementbench.tools import build_tool_registry
+
+        reg = build_tool_registry(store=SessionStore(), db_path=nist_db)
+
+        # Case normalization: 'ce' -> 'Ce'
+        out = reg.invoke('nist.strong_lines', {'element': 'ce', 'wl_min': 390.0, 'wl_max': 420.0})
+        assert out.element == 'Ce' and len(out.lines) > 0
+
+        # Unknown element rejected clearly
+        with pytest.raises(ValueError, match='Unknown element symbol'):
+            reg.invoke('nist.strong_lines', {'element': 'Xx'})
+        with pytest.raises(ValueError, match='Unknown element symbol'):
+            reg.invoke('nist.lines_near', {'wavelengths': [418.66], 'elements': ['Xx']})
+
+        # Huge tolerance rejected; limit caps returned matches and sets truncated
+        with pytest.raises(ValidationError):
+            reg.invoke('nist.lines_near', {'wavelengths': [418.66], 'tol': 1000.0})
+        capped = reg.invoke('nist.lines_near', {'wavelengths': [410.0], 'tol': 20.0, 'limit': 2})
+        assert len(capped.matches) == 2
+        assert capped.n_matches_total >= 2
+        assert capped.truncated == (capped.n_matches_total > 2)
+
+    def test_helpful_errors_overwrite_guard_manifest_name_and_compact_study(self, nist_db, tmp_path):
+        import pandas as pd
+        from elementbench.tools import build_tool_registry
+
+        folder = tmp_path / 'data'
+        for t in (300, 350):
+            y = 100.0 + sum(gaussian(WL, c, 30.0, sigma=0.03) for c in CE_LINES)
+            write_tdms(folder / 'Ce' / '1_wt%' / f'Ce1{t}.tdms', y, wl=WL)
+
+        reg = build_tool_registry(store=SessionStore(), db_path=nist_db)
+
+        # Parent folder without recursive=True suggests recursive=True
+        with pytest.raises(ValueError, match='recursive=True'):
+            reg.invoke('libs.load_dataset', {'path': str(folder)})
+
+        # Bad IDs include available IDs / hints
+        with pytest.raises(KeyError, match='libs_load_dataset'):
+            reg.invoke('libs.file_summary', {'dataset_id': 'bad_ds', 'file_key': 'x'})
+        with pytest.raises(KeyError, match='libs_run_study'):
+            reg.invoke('libs.get_study', {'study_id': 'bad_study'})
+
+        loaded = reg.invoke('libs.load_dataset', {'path': str(folder), 'recursive': True})
+        did = loaded.dataset_id
+        with pytest.raises(KeyError, match='Available files'):
+            reg.invoke('libs.file_summary', {'dataset_id': did, 'file_key': 'nope.tdms'})
+
+        # Draft manifest warns on glued digits like Ce1300.tdms when temperatures omitted
+        draft = reg.invoke('libs.fill_draft_manifest', {'dataset_id': did, 'pattern': '{element}/{sample}/*{temperature}*'})
+        assert len(draft.warnings) == 1
+        assert 'temperatures' in draft.warnings[0]
+
+        # Manifest CSV records real filename in settings.json (not 'DataFrame') and compact by default
+        csv_path = folder / 'my_study_manifest.csv'
+        pd.DataFrame([
+            {'file': 'Ce/1_wt%/Ce1300.tdms', 'element': 'Ce', 'sample': 'Ce 1', 'temperature': 300},
+            {'file': 'Ce/1_wt%/Ce1350.tdms', 'element': 'Ce', 'sample': 'Ce 1', 'temperature': 350},
+        ]).to_csv(csv_path, index=False)
+        man_ds = reg.invoke('libs.load_dataset', {'path': str(csv_path)}).dataset_id
+        compact = reg.invoke('libs.run_study', {'dataset_id': man_ds, 'recipe': {'n_lines': 2, 'scatter': False}})
+        assert compact.settings['manifest'] == 'my_study_manifest.csv'
+        assert compact.tables_included is False
+        assert compact.tables.areas is None
+        assert len(compact.tables.r_rel.data) > 0
+        assert 'R_rel' in compact.summary
+
+        # Opt-in include_tables=True returns full tables
+        full = reg.invoke('libs.get_study', {'study_id': compact.study_id, 'include_tables': True})
+        assert full.tables_included is True
+        assert full.tables.areas is not None and len(full.line_tables) > 0
+
+        # save_study refuses silent overwrite unless overwrite=True
+        out_dir = tmp_path / 'out_study'
+        reg.invoke('libs.save_study', {'study_id': compact.study_id, 'out_dir': str(out_dir)})
+        with pytest.raises(FileExistsError, match='overwrite=True'):
+            reg.invoke('libs.save_study', {'study_id': compact.study_id, 'out_dir': str(out_dir)})
+        reg.invoke('libs.save_study', {'study_id': compact.study_id, 'out_dir': str(out_dir), 'overwrite': True})
+
+    def test_api_mcp_info_and_test_endpoints(self, nist_db, tmp_path):
+        pytest.importorskip('mcp')
+        from fastapi.testclient import TestClient
+        from elementbench.api import SESSION_TOKEN_HEADER, create_app
+
+        app = create_app(session_token='mcp-tok', port=8765, db_path=nist_db)
+        hdrs = {SESSION_TOKEN_HEADER: 'mcp-tok'}
+        with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+            info = client.get('/api/core/mcp-info', headers=hdrs)
+            assert info.status_code == 200
+            body = info.json()
+            assert body['available'] is True
+            assert body['command']
+
+            bad = client.post('/api/core/mcp-test', headers=hdrs, json={'data_dir': str(tmp_path / 'missing')})
+            assert bad.status_code == 200
+            assert bad.json()['ok'] is False
+
+            ok = client.post('/api/core/mcp-test', headers=hdrs, json={'data_dir': str(tmp_path)})
+            assert ok.status_code == 200
+            res = ok.json()
+            assert res['ok'] is True
+            assert res['tool_count'] >= 18
+            assert res['prompt_count'] >= 3
+            assert res['nist_ready'] is True

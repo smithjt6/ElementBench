@@ -57,6 +57,33 @@ class UpdateCheckResponse(BaseModel):
     error: str | None = None
 
 
+class MCPInfoResponse(BaseModel):
+    available: bool
+    command: str
+    base_args: list[str]
+    default_data_dir: str
+    default_output_dir: str
+    install_hint: str | None = None
+
+
+class MCPTestRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    data_dir: str | None = None
+    output_dir: str | None = None
+
+
+class MCPTestResponse(BaseModel):
+    ok: bool
+    server_version: str | None = None
+    tool_count: int = 0
+    resource_count: int = 0
+    prompt_count: int = 0
+    sample_tools: list[str] = Field(default_factory=list)
+    nist_ready: bool = False
+    error: str | None = None
+
+
 class DocTopicInfo(BaseModel):
     id: str               # e.g. 'libs/loading_and_manifests'
     section: str

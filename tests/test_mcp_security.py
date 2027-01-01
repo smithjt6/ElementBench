@@ -169,6 +169,11 @@ def test_server_without_folders_uses_the_elementbench_folder(folders, nist_db, t
     assert result.is_error and 'outside the data folder' in result.content[0].text
 
 
+def test_sanitize_error_preserves_study_patterns():
+    msg = "No files matched pattern '{element}/{sample}/*{temperature}*' in C:\\Users\\Jane\\data"
+    assert sanitize_error(msg) == "No files matched pattern '{element}/{sample}/*{temperature}*' in [REDACTED]"
+
+
 def test_cli_rejects_missing_data_dir(tmp_path, capsys):
     pytest.importorskip('mcp')
     assert main(['mcp', '--data-dir', str(tmp_path / 'nope')]) == 2

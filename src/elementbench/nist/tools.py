@@ -73,9 +73,21 @@ class NISTLinesNearIn(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     wavelengths: list[float] = Field(min_length=1, description='Observed peak wavelengths (nm)')
-    tol: float = Field(default=0.1, gt=0, allow_inf_nan=False, description='Search half-window around each peak (nm)')
+    tol: float = Field(
+        default=0.1,
+        gt=0,
+        le=50.0,
+        allow_inf_nan=False,
+        description='Search half-window around each peak in nm (max 50 nm)',
+    )
     elements: list[str] | None = Field(default=None, description='Restrict to these elements')
     species: list[str] = Field(default_factory=lambda: ['I', 'II'], description="Ion stages: 'I' (neutral), 'II' (singly ionised)")
+    limit: int = Field(
+        default=100,
+        ge=1,
+        le=500,
+        description='Maximum candidate matches returned across all peaks (closest first)',
+    )
 
 
 class NISTLineMatchOut(BaseModel):
@@ -89,6 +101,8 @@ class NISTLineMatchOut(BaseModel):
 
 class NISTLinesNearOut(BaseModel):
     matches: list[NISTLineMatchOut]
+    n_matches_total: int
+    truncated: bool = False
 
 
 class NISTBuildIn(BaseModel):
@@ -113,6 +127,17 @@ def _safe_float(value: float | None) -> float | None:
     if value is None or not math.isfinite(value):
         return None
     return float(value)
+
+
+def _normalize_element(symbol: str) -> str:
+    '''Normalize case (`'ce'` -> `'Ce'`) and reject unknown chemical symbols.'''
+    cleaned = symbol.strip().capitalize()
+    if cleaned not in nist_build.NIST_ELEMENTS:
+        raise ValueError(
+            f"Unknown element symbol {symbol!r}. Use a standard chemical symbol (Z=1..99), "
+            "e.g. 'Ce', 'Fe', 'Gd'."
+        )
+    return cleaned
 
 
 # --------------------------------------------------------------------------- #
@@ -168,6 +193,7 @@ def register_nist_tools(
     )
     def nist_strong_lines(inp: NISTStrongLinesIn) -> NISTStrongLinesOut:
         '''Return the strongest NIST Handbook lines (air nm) for one element.'''
+        element = _normalize_element(inp.element)
         wl_min, wl_max = inp.wl_min, inp.wl_max
         if wl_min > wl_max:
             raise ValueError(f'wl_min ({wl_min}) must be <= wl_max ({wl_max})')
@@ -175,7 +201,7 @@ def register_nist_tools(
             raise ValueError('species list cannot be empty')
 
         strong_lines_df = nist_query.strong_lines(
-            inp.element,
+            element,
             species=tuple(inp.species),
             wl_range=(wl_min, wl_max),
             db_path=hb_path,
@@ -188,7 +214,7 @@ def register_nist_tools(
             NISTLineOut(species=species, wavelength_nm=wl, intensity=_safe_float(intensity))
             for species, wl, intensity in rows.itertuples(index=False, name=None)
         ]
-        return NISTStrongLinesOut(element=inp.element, lines=lines)
+        return NISTStrongLinesOut(element=element, lines=lines)
 
     @registry.register(
         'nist.lines_near',
@@ -204,15 +230,22 @@ def register_nist_tools(
             raise ValueError('wavelengths must all be finite numbers')
         if not inp.species:
             raise ValueError('species list cannot be empty')
-        if inp.elements is not None and not inp.elements:
-            raise ValueError('elements must be omitted or non-empty')
+        elements: list[str] | None = None
+        if inp.elements is not None:
+            if not inp.elements:
+                raise ValueError('elements must be omitted or non-empty')
+            elements = [_normalize_element(el) for el in inp.elements]
         lines_near_df = nist_query.lines_near(
             inp.wavelengths,
             tol=inp.tol,
-            elements=inp.elements,
+            elements=elements,
             species=tuple(inp.species),
             db_path=hb_path,
         )
+        total = len(lines_near_df)
+        truncated = total > inp.limit
+        if truncated:
+            lines_near_df = lines_near_df.head(inp.limit)
         rows = lines_near_df[
             ['peak_nm', 'element', 'species', 'wavelength_nm', 'intensity', 'delta_nm']]
         matches = [
@@ -221,7 +254,7 @@ def register_nist_tools(
             for peak, element, species, wl, intensity, delta
             in rows.itertuples(index=False, name=None)
         ]
-        return NISTLinesNearOut(matches=matches)
+        return NISTLinesNearOut(matches=matches, n_matches_total=total, truncated=truncated)
 
     @registry.register(
         'nist.build',

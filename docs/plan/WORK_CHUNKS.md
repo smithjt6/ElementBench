@@ -255,6 +255,53 @@ mapped to the 5 overarching phases.
 
 ---
 
+## `v0.5.0` — Connect an AI App (Easy MCP Setup)
+*Starts after `v0.4.0` ships.*
+
+**Goal**: a researcher who never opens a config file can connect ElementBench to their AI app.
+The setup lives in ElementBench, not the installer, so they can change folders or add another app later.
+The installer's last page already offers to open ElementBench.
+
+- [ ] **Chunk 6.1 — Feasibility checks (no product code)**
+  - Can a Claude Desktop `.mcpb` start the installed `elementbench-mcp.exe`? The MCPB docs only show
+    programs packed inside the bundle. If it can, the file stays tiny and ElementBench updates cover
+    the server. If not, pack the server inside and plan how the extension gets updated.
+  - Does Claude Desktop warn about unsigned `.mcpb` files, and what happens if the older manual
+    `elementbench` entry is still in its config?
+  - Check the current setup method for Cursor, VS Code, Codex and Gemini CLI against their own docs.
+  - *Done when*: the answers and links to the docs are recorded here.
+
+- [ ] **Chunk 6.2 — "Connect an AI app" panel in Settings**
+  - Pick the spectra and results folders with the existing `pickFolder()`; remember both choices.
+  - Choose an app from a list, then show its exact settings with a Copy button and short steps. Include
+    an "Other app" choice for any client that runs local (stdio) servers.
+  - Fill in the path of the installed `elementbench-mcp.exe` automatically, including custom install folders.
+  - **Test connection** button: start the server with those folders, list its tools, and report the NIST
+    database status and whether the spectra folder contains any `.tdms` files.
+  - Link to the panel from the end of the first-launch NIST setup.
+  - UI-only, never exposed as an MCP tool: a model must not be able to widen its own folder access.
+  - *Done when*: copied settings work in Claude Desktop and one other client, with tests for paths
+    containing spaces and for each settings format.
+
+- [ ] **Chunk 6.3 — One-click Claude Desktop setup**
+  - `scripts/build_exe.py` builds the `.mcpb` (version from `__version__`, two required folder pickers),
+    and the panel opens it. Ship it with the installer, and build it in `desktop-windows.yml`.
+  - Don't edit Claude's config file directly: it also holds the user's other MCP servers.
+  - *Done when*: on a PC without Python, someone goes from `Setup.exe` to detected peaks in Claude
+    Desktop without typing a path or editing JSON.
+
+- [ ] **Chunk 6.4 — One-click Cursor and VS Code setup** *(only if researchers use them)*
+  - Use their install links if Chunk 6.1 confirms them; otherwise the Copy button is enough.
+
+- [ ] **Chunk 6.5 — Researcher guide and tag `v0.5.0`**
+  - Short bundled guide: connect, first questions to ask, and how to change folders.
+  - Have someone who isn't technical follow it unaided, and fix whatever stops them before tagging.
+
+**Out of scope**: browser-only chat apps that can't start a program on the PC. They would need a hosted
+server, which conflicts with the local-only design.
+
+---
+
 ## MCP Black-Box Audit & Backlog (2026-12-29 / 2026-12-30)
 *Source: Black-box MCP tests by external AI end user (`elementbench 0.3.0`, `mcp 2.4.1`). Every bug below was verified against the source before recording.*
 
@@ -270,17 +317,16 @@ mapped to the 5 overarching phases.
 ### P2: Friction (Source-Confirmed)
 - [x] **Tool inputs did not tell the model where values come from** *(fixed 2026-12-30: IDs name the tool that supplies them, `species` lists `'I'` / `'II'`, and `path` explains relative and absolute paths)*
 - [x] **No tool annotations** *(fixed 2026-12-30: `mcp/server.py` derives `read_only_hint` from the tier, so only `libs_save_study` is not read-only)*
-- [ ] **Old-schema NIST DB fails on every lookup while `nist_status` looks healthy** *(confirmed: `nist/query.py` `database_info()` only checks `SELECT COUNT(*) FROM <table>`, never validating required columns like `wavelength_air_A` / `medium`)* — verify required schema columns in `database_info()` and surface a clear rebuild prompt (`elementbench nist build --force`).
-- [ ] **Inconsistent MCP path-redaction policy & false positives on non-paths** *(confirmed: `mcp/security.py` `_ABSOLUTE_HOST_PATH` matches `/{sample}/` inside patterns like `'{element}/{sample}/*{temperature}*'` → `'{element}[REDACTED]*{temperature}*'`, while successful tool responses such as `nist_status`, `libs_file_summary`, `libs_run_study`, and `libs_save_study` still return full absolute host paths)*
-  - *Done when*: error redaction stops mangling patterns/non-paths and success/error path policies are consistent across MCP.
-- [ ] **`nist_lines_near` has no output cap** *(confirmed: `nist/tools.py` `NISTLinesNearIn` has no `limit` or max `tol` bound; a single wavelength with `tol=1000` returns ~1.5 MB)* — bound with a sensible default limit (and/or per-peak limit).
-- [ ] **`nist_strong_lines` returns `[]` for `"ce"` and `"Xx"`** *(confirmed: `nist/tools.py` passes `inp.element` straight to SQL with no case normalization or symbol validation)* — normalize case (`'ce'` → `'Ce'`) and reject unknown symbols clearly.
-- [ ] **Bad IDs give bare `KeyError`** *(confirmed: `libs/tools.py` `_get_libs_dataset`, `_get_libs_file`, `_get_libs_study`)* — say what is missing and list valid IDs/keys.
-- [ ] **`"No .tdms files"` on a parent folder should suggest `recursive=true`** *(confirmed: `libs/tools.py` `libs_load_dataset` raises `No .tdms files found in ...` without mentioning `recursive=True` when subdirectories exist)*.
-- [ ] **`libs_save_study` overwrites an existing folder without warning** *(confirmed: `libs/study.py` `StudyResult.save()` uses `exist_ok=True` and overwrites existing files silently)* — require explicit `overwrite=True` or warn/guard on non-empty output folders.
-- [ ] **`settings.json` records the manifest as `"DataFrame"`, not the filename** *(confirmed: `libs/tools.py` `libs_run_study` passes `data.labels.reset_index()` as a DataFrame to `run_study()`, so `libs/study.py` logs `'manifest': 'DataFrame'` instead of the manifest path/filename)*.
-- [ ] **`libs_fill_draft_manifest` returns all-null labels for `Ce1400.tdms` with no warning** *(confirmed: `libs/plan.py` requires `temperatures=[...]` to split glued digits like `Ce1400`, and `FillDraftManifestOut` returns `missing` without hinting to pass `temperatures`)*.
-- [ ] **Study responses are ~18k characters** *(confirmed: `libs/tools.py` `_study_to_out` returns all 6 full tables + every element's full 40-row `line_tables`)* — return a compact summary by default (with opt-in full tables or targeted getters).
+- [x] **Old-schema NIST DB fails on every lookup while `nist_status` looks healthy** *(fixed: `nist/query.py` `database_info()` validates required schema columns via `PRAGMA table_info` and surfaces a rebuild prompt; Settings UI displays "Needs rebuild")*.
+- [x] **Error redaction mangles study patterns** *(fixed: `mcp/security.py` POSIX `/` regex excludes `/{sample}/` placeholders while keeping Windows/UNC/POSIX path redaction intact)*.
+- [x] **`nist_lines_near` has no output cap** *(fixed: `nist/tools.py` bounds `tol <= 50.0` and caps returned matches at `limit` default 100 / max 500 with `n_matches_total` & `truncated`)*.
+- [x] **`nist_strong_lines` returns `[]` for `"ce"` and `"Xx"`** *(fixed: `nist/tools.py` `_normalize_element` normalizes case and rejects unknown symbols in both `nist_strong_lines` and `nist_lines_near`)*.
+- [x] **Bad IDs give bare `KeyError`** *(fixed: `libs/tools.py` `_get_libs_dataset`, `_get_libs_file`, `_get_libs_study` name what is missing and list valid IDs/keys)*.
+- [x] **`"No .tdms files"` on a parent folder should suggest `recursive=true`** *(fixed: `libs/tools.py` `libs_load_dataset` detects `.tdms` files in subfolders and suggests `recursive=True`)*.
+- [x] **`libs_save_study` overwrites an existing folder without warning** *(fixed: `SaveStudyIn.overwrite: bool = False` raises `FileExistsError` on non-empty folders unless `overwrite=True`)*.
+- [x] **`settings.json` records the manifest as `"DataFrame"`, not the filename** *(fixed: `run_study(..., manifest_name=...)` wired from `libs/tools.py` and `api/routes/libs.py` using `data.manifest`)*.
+- [x] **`libs_fill_draft_manifest` returns all-null labels for `Ce1400.tdms` with no warning** *(fixed: `FillDraftManifestOut.warnings` lists unmatched files and hints to pass `temperatures=[...]`)*.
+- [x] **Study responses are ~18k characters** *(fixed: `libs_run_study` and `libs_get_study` return a compact `summary` + `r_rel` by default; pass `include_tables=True` for full secondary & candidate line tables)*.
 
 ### MCP Design Rules (for every new tool)
 - Design around a user's task (e.g. `identify_elements`), not one tool per library function.
@@ -300,7 +346,7 @@ mapped to the 5 overarching phases.
 - [ ] Group and rank `nist_lines_near` matches per peak, with a per-peak limit
 - [ ] Acquisition/data quality warnings: gas setpoint vs argon lines, repeat position, spot scatter
 - [ ] Suggest unsaturated alternative lines when a strong line is clipped
-- [ ] **"Connect an AI assistant" Settings panel** in the desktop UI with one-click copy-config JSON and a live test button
+- **"Connect an AI assistant" Settings panel**: moved to the `v0.5.0` plan (Chunks 6.1–6.5)
 - [ ] Skill guidance (`SKILL.md`): explicitly reinforce that one matching line is not an identification
 
 ### Science Roadmap (Post-MCP Audit Additions)
