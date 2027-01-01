@@ -2,8 +2,9 @@
 This module contains security-related functions for the ElementBench project MCP server.
 '''
 
+import os
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Sequence
 
 
@@ -28,12 +29,25 @@ _ABSOLUTE_HOST_PATH = re.compile(
 )
 
 
+_WINDOWS_ROOT = re.compile(r'^(?:[A-Za-z]:[\\/]|\\\\)')
+
+
+def _normalize_root(root: Path | str) -> tuple[str, str]:
+    '''Return `(root_text, label)` without mangling Windows paths on POSIX hosts.'''
+    text = str(root)
+    if os.name != 'nt' and _WINDOWS_ROOT.match(text):
+        cleaned = text.rstrip('\\/')
+        return cleaned, PureWindowsPath(cleaned).name or '<root>'
+    resolved = Path(root).resolve()
+    return str(resolved).rstrip('\\/'), resolved.name or '<root>'
+
+
 def sanitize_error(
     message: str,
     allowed_roots: Sequence[Path] = (),
 ) -> str:
     """
-    Replace allowed roots and remaining absolute host paths with "[REDACTED]".
+    Replace allowed roots with relative paths and remaining absolute host paths with "[REDACTED]".
 
     Args:
         message: The error message to sanitize.
@@ -42,12 +56,23 @@ def sanitize_error(
     Returns:
         The sanitized error message.
     """
-    roots = sorted({Path(r).resolve() for r in allowed_roots}, key=lambda p: len(str(p)), reverse=True)
+    roots = sorted(
+        {_normalize_root(r) for r in allowed_roots if str(r)},
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
 
-    for root in roots:
-        escaped = re.escape(str(root)).replace(r'\\', r'[\\/]+')                                               # Match either backslash or forward-slash versions of the root path
-        message = re.sub(escaped + r'[\\/]+', '', message, flags=re.IGNORECASE)                                  # Case 1: file inside the root -> strip "C:\...\root\" leaving the relative path
-        message = re.sub(escaped + r'(?=$|["\':;)\]\r\n])', root.name or '<root>', message, flags=re.IGNORECASE)    # Case 2: bare root folder itself -> replace with "<root>" (or root.name)
-        
+    for root_text, label in roots:
+        escaped = r'[\\/]+'.join(re.escape(part) for part in re.split(r'[\\/]+', root_text))
+        # Case 1: file inside the root -> strip root prefix, leaving the relative path
+        message = re.sub(escaped + r'[\\/]+', '', message, flags=re.IGNORECASE)
+        # Case 2: bare root folder itself -> replace with folder name (lambda avoids \ escape parsing)
+        message = re.sub(
+            escaped + r'(?=$|["\':;)\]\r\n])',
+            lambda _m, lbl=label: lbl,
+            message,
+            flags=re.IGNORECASE,
+        )
+
     return _ABSOLUTE_HOST_PATH.sub('[REDACTED]', message)
 
