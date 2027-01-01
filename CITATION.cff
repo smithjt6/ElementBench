@@ -2,8 +2,8 @@ cff-version: 1.2.0
 title: "ElementBench"
 message: "If you use ElementBench in your research, please cite it using the metadata below."
 type: software
-version: "0.3.0"
-date-released: "2026-12-28"
+version: "0.4.0"
+date-released: "2027-01-01"
 license: MIT
 repository-code: "https://github.com/smithjt6/ElementBench"
 url: "https://github.com/smithjt6/ElementBench"

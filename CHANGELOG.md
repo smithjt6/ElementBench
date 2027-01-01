@@ -2,6 +2,61 @@
 
 All notable changes to **ElementBench** (formerly `libs_viewer`) are documented here.
 
+## [0.4.0] - 2027-01-01
+
+Adds a local **MCP 2.0 server** (tools, resources, prompts, and bundled agent skills), bundles a
+standalone `elementbench-mcp.exe` inside the Windows installer, adds a **Connect an AI Assistant**
+panel in Settings, and resolves all P1/P2 findings from black-box MCP testing.
+
+### Added
+- **MCP 2.0 Server (`elementbench.mcp`, `elementbench mcp`, `elementbench-mcp.exe`)**:
+  - Dynamically bridges all Tier 0–2 tools from `build_tool_registry().mcp_tools()` over `stdio`
+    with structured JSON outputs, `ToolAnnotations` (`read_only_hint`, `destructive_hint`,
+    `open_world_hint=False`), and strict Tier 3 (`nist.build`) isolation.
+  - Exposes bundled Markdown guides (`elementbench://docs/<topic>`), Tier-0 guide tools
+    (`core.list_guides`, `core.get_guide`), and bundled Agent Skills (`skill://<name>/SKILL.md`
+    plus user-invocable MCP Prompts for inspecting spectra, running studies, and NIST lookups).
+  - Enforces `--data-dir` / `--output-dir` folder sandboxing (`resolve_inside`) and pattern-safe
+    host-path redaction (`sanitize_error`), while redirecting stray `stdout` writes to `stderr`.
+  - Bundled `elementbench-mcp.exe` (`console=True`) sharing `_internal/` inside the Windows
+    PyInstaller build and Inno Setup installer (`ElementBench-0.4.0-Setup.exe`).
+- **Settings → Connect an AI Assistant (MCP 2.0)** (`McpSetupCard.tsx`, `GET /api/core/mcp-info`,
+  `POST /api/core/mcp-test`):
+  - One-click config generators for **Claude** (Desktop JSON + `claude mcp add`), **OpenAI**
+    (Codex TOML + `codex mcp add`), **Gemini** (Antigravity `mcp_config.json` / Gemini CLI), and
+    **Other Models** (Cursor / VS Code / generic MCP 2.0), with native folder pickers and a live
+    **Test MCP server** handshake button.
+
+### Changed
+- **Study `temperatures` validation** *(breaking if previously passing both)*: `study_plan` and
+  `/api/libs/studies` now reject `temperatures=` alongside a `manifest` / `manifest_rows` instead
+  of silently ignoring it while writing it to `settings.json`.
+- **Compact study tool responses by default**: `libs.run_study` and `libs.get_study` return a
+  compact text `summary` plus `r_rel` by default (`include_tables=False`); pass `include_tables=True`
+  for full secondary and candidate line tables.
+- **`libs.save_study` overwrite guard**: defaults to `overwrite=False` and refuses to overwrite
+  files in an existing non-empty folder unless `overwrite=True`.
+- **NIST tool ergonomics**: `nist.strong_lines` and `nist.lines_near` normalize element case
+  (`'ce'` → `'Ce'`) and reject unknown symbols; `nist.lines_near` bounds `tol <= 50.0` nm and caps
+  returned matches (`limit`, default 100, max 500) with `n_matches_total` and `truncated`.
+- **Clearer errors & provenance**: missing `dataset_id`/`file_key`/`study_id` errors list valid
+  keys; folder loads suggest `recursive=True` when subfolders hold `.tdms` files; draft manifest
+  fill warns on unmatched files (e.g. glued digits like `Ce1400.tdms`); manifest-loaded studies
+  record the actual manifest filename in `settings.json` instead of `'DataFrame'`.
+
+### Fixed
+- **Saturated peak wavelength bias (`metrics.detect_peaks`)**: added `saturated=` mask support so
+  single peaks on clipped flat tops report the midpoint of their clipped run instead of a noisy edge.
+- **Consistent Windows data folder resolution (`core.paths`, `installer.iss`)**: falls back to
+  `HKCU\Environment` when MCP clients strip environment variables, prioritizes an existing
+  `elementbench` DB over `LIBS_VIEWER_DATA`, and clears `ELEMENTBENCH_DATA` when returning to the
+  default folder in the installer.
+- **Outdated NIST DB schema detection (`nist.query.database_info`)**: validates required columns
+  (such as `wavelength_air_A`) via `PRAGMA table_info` and surfaces a rebuild warning in `nist_status`
+  and Settings instead of reporting healthy.
+- **Update checker HTTPS certificates (`core.updates`)**: prefers `certifi`'s CA bundle when
+  available (for frozen PyInstaller builds) and includes the underlying `URLError` reason.
+
 ## [0.3.0] - 2026-12-28
 
 Renamed from `LIBS_Viewer` / `libs_viewer` to **ElementBench** (`elementbench`) to reflect its
