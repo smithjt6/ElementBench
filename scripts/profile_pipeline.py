@@ -24,7 +24,7 @@ from elementbench.core.jobs import JobRunner
 from elementbench.core.session import SessionStore, estimate_nbytes
 from elementbench.libs import LoadLIBSData, detect_peaks, global_baseline
 from elementbench.libs.inspect import describe_file, select_spectra, thin_minmax
-from elementbench.nist import query as nist_query
+from elementbench.nist import asd_query, query as nist_query
 
 
 def timed(label: str, fn, *args, **kwargs):
@@ -73,6 +73,12 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
     if nist_query.database_info()["exists"]:
         timed("nist.elements", nist_query.elements)
         timed("nist.strong_lines (Ce)", nist_query.strong_lines, "Ce")
+
+    asd_info = asd_query.asd_database_info()
+    if asd_info["exists"] and "error" not in asd_info:
+        timed("asd.elements", asd_query.asd_elements)
+        timed("asd.lines (Ce)", asd_query.asd_lines, "Ce")
+        timed("asd.lines_near (3 peaks)", asd_query.asd_lines_near, [395.25, 399.92, 418.66])
 
     # Tool registry binding & schema export (Chunk 2.5)
     from elementbench.core.tools import ToolTier

@@ -14,6 +14,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from elementbench.core import paths
@@ -287,3 +288,155 @@ class TestParseASDLines:
                 "SELECT ion_stage, line_count FROM asd_crawl_log WHERE element='H' ORDER BY ion_stage"
             ).fetchall()
             assert h_stages == [('I', 206), ('II', 0)]
+
+
+# --------------------------------------------------------------------------- #
+# 5. Read-only ASD database info, elements & CLI wiring
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def asd_db(tmp_path, monkeypatch) -> Path:
+    '''Offline `nist_asd.sqlite` populated from the 4 real fixtures (H, Al, Ce, Gd).'''
+    cache = tmp_path / 'asd_cache'
+    cache.mkdir()
+    for fname in (
+        'lines_H_I-II_180_1100.tsv',
+        'lines_Al_I-II_180_1100.tsv',
+        'lines_Ce_I-II_180_1100.tsv',
+        'lines_Gd_I-II_180_1100.tsv',
+    ):
+        (cache / fname).write_text(_read_fixture(fname), encoding='utf-8')
+    fetcher = PoliteASDFetcher(cache_dir=cache, min_delay=0.0)
+    monkeypatch.setattr(
+        fetcher, '_fetch_raw', lambda url: (_ for _ in ()).throw(AssertionError(f'hit network: {url}'))
+    )
+    db = tmp_path / 'nist_asd.sqlite'
+    build_asd_database(db_path=db, elements=['Gd', 'H', 'Ce', 'Al'], fetcher=fetcher)
+    return db
+
+
+class TestASDStatusAndCLI:
+    def test_asd_database_info_missing_valid_and_outdated(self, asd_db, tmp_path):
+        from elementbench.nist.asd_query import ASDDatabaseMissing, asd_database_info, asd_elements
+
+        missing = asd_database_info(tmp_path / 'absent.sqlite')
+        assert missing['exists'] is False
+
+        with pytest.raises(ASDDatabaseMissing, match='nist build --source asd'):
+            asd_elements(tmp_path / 'absent.sqlite')
+
+        info = asd_database_info(asd_db)
+        assert info['exists'] is True
+        assert 'error' not in info
+        assert info['elements'] == 4
+        assert info['rows']['asd_lines'] == 206 + 794 + 769 + 836
+        assert info['meta']['asd_version']
+        # Elements returned in atomic-number order (H=1, Al=13, Ce=58, Gd=64), not crawl order
+        assert asd_elements(asd_db) == ['H', 'Al', 'Ce', 'Gd']
+
+        # Outdated schema (missing wl_ritz_flags) is detected cleanly
+        bad_db = tmp_path / 'old_asd.sqlite'
+        with sqlite3.connect(bad_db) as con:
+            con.executescript('''
+                CREATE TABLE build_meta (key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE asd_crawl_log (element TEXT, ion_stage TEXT, dataset TEXT, wl_min_nm REAL, wl_max_nm REAL, line_count INT);
+                CREATE TABLE asd_lines (element TEXT, species TEXT, ion_stage TEXT, wl_air_nm REAL);
+            ''')
+        bad_info = asd_database_info(bad_db)
+        assert bad_info['exists'] is True
+        assert 'Outdated NIST ASD schema' in bad_info['error']
+        assert 'wl_ritz_flags' in bad_info['error']
+
+    def test_cli_nist_status_and_build_asd_offline(self, asd_db, tmp_path, monkeypatch, capsys):
+        from elementbench import cli
+
+        assert cli.main(['nist', 'status', '--source', 'asd', '--db', str(asd_db)]) == 0
+        out = capsys.readouterr().out
+        assert 'NIST ASD' in out and '4 elements' in out
+
+        assert cli.main(['nist', 'status', '--source', 'asd', '--db', str(tmp_path / 'none.sqlite')]) == 1
+
+        # Offline CLI build using cached fixture
+        cache = tmp_path / 'cli_cache'
+        cache.mkdir()
+        (cache / 'lines_Ce_I-II_180_1100.tsv').write_text(
+            _read_fixture('lines_Ce_I-II_180_1100.tsv'), encoding='utf-8'
+        )
+        monkeypatch.setattr(
+            PoliteASDFetcher, '_fetch_raw',
+            lambda self, url: (_ for _ in ()).throw(AssertionError(f'hit network: {url}')),
+        )
+        out_db = tmp_path / 'cli_asd.sqlite'
+        rc = cli.main([
+            'nist', 'build', '--source', 'asd',
+            '--db', str(out_db), '--cache-dir', str(cache),
+            '--elements', 'Ce',
+        ])
+        assert rc == 0
+        assert '769' in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------- #
+# 6. Read-only ASD line queries (`asd_lines`, `asd_lines_near`)
+# --------------------------------------------------------------------------- #
+
+class TestASDLinesQuery:
+    def test_asd_lines_filters_converts_ev_and_respects_has_aki_and_forbidden(self, asd_db):
+        from elementbench.nist.asd_query import ASD_LINE_COLUMNS, CM1_PER_EV, asd_lines
+
+        ce = asd_lines('ce', wl_range=(180.0, 1100.0), db_path=asd_db)
+        assert list(ce.columns) == ASD_LINE_COLUMNS
+        assert len(ce) == 769
+        # Energy conversion cm^-1 -> eV matches CM1_PER_EV
+        sample = ce[ce['ei_cm1'].notna()].iloc[0]
+        assert sample['ei_ev'] == pytest.approx(sample['ei_cm1'] / CM1_PER_EV)
+
+        # has_aki_only matches real NIST counts (Ce=350, Gd=16)
+        assert len(asd_lines('Ce', wl_range=(180.0, 1100.0), has_aki_only=True, db_path=asd_db)) == 350
+        assert len(asd_lines('Gd', wl_range=(180.0, 1100.0), has_aki_only=True, db_path=asd_db)) == 16
+
+        # Ion stage filter and wavelength window
+        ce_ii = asd_lines('Ce', species=('II',), wl_range=(390.0, 425.0), db_path=asd_db)
+        assert len(ce_ii) > 0
+        assert set(ce_ii['ion_stage']) == {'II'}
+        assert ce_ii['wavelength_nm'].between(390.0, 425.0).all()
+
+        # include_forbidden=False excludes non-empty transition_type rows
+        al_all = asd_lines('Al', wl_range=(180.0, 1100.0), include_forbidden=True, db_path=asd_db)
+        al_e1 = asd_lines('Al', wl_range=(180.0, 1100.0), include_forbidden=False, db_path=asd_db)
+        assert len(al_e1) <= len(al_all)
+        assert (al_e1['transition_type'].fillna('') == '').all()
+
+        # Invalid arguments raise ValueError
+        with pytest.raises(ValueError):
+            asd_lines('Ce', wl_range=(500.0, 400.0), db_path=asd_db)
+        with pytest.raises(ValueError):
+            asd_lines('Ce', species=(), db_path=asd_db)
+
+
+
+class TestASDLinesNearQuery:
+    def test_asd_lines_near_matches_peaks_and_sorts_by_distance(self, asd_db):
+        from elementbench.nist.asd_query import ASD_NEAR_COLUMNS, asd_lines_near
+
+        empty = asd_lines_near([], db_path=asd_db)
+        assert list(empty.columns) == ASD_NEAR_COLUMNS and len(empty) == 0
+
+        hits = asd_lines_near([396.152, 418.660], tol=0.05, db_path=asd_db)
+        assert list(hits.columns) == ASD_NEAR_COLUMNS
+        # Al I 396.152 nm and Ce II 418.660 nm should both match closely
+        al_hits = hits[np.isclose(hits['peak_nm'], 396.152) & (hits['element'] == 'Al')]
+        ce_hits = hits[np.isclose(hits['peak_nm'], 418.660) & (hits['element'] == 'Ce')]
+        assert len(al_hits) >= 1 and al_hits['delta_nm'].abs().min() < 0.01
+        assert len(ce_hits) >= 1 and ce_hits['delta_nm'].abs().min() < 0.01
+
+        # Element filter and has_aki_only filter work together
+        only_ce = asd_lines_near(418.660, tol=0.1, elements=['ce'], has_aki_only=True, db_path=asd_db)
+        assert len(only_ce) >= 1
+        assert set(only_ce['element']) == {'Ce'}
+        assert (only_ce['has_aki'] == 1).all()
+
+        # Sorted by peak_nm ascending, then abs(delta_nm) ascending within each peak
+        for _, grp in hits.groupby('peak_nm'):
+            dists = grp['delta_nm'].abs().to_numpy()
+            assert (dists[:-1] <= dists[1:] + 1e-12).all()
+

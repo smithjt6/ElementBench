@@ -13,7 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 from .core import paths
-from .nist import build, query
+from .nist import asd_build, asd_query, build, query
 
 
 def _key_values(items: list[str] | None) -> dict[str, float] | None:
@@ -70,23 +70,71 @@ def _cmd_app(args):
 
 
 def _cmd_paths(_args):
-    print(f'data folder : {paths.data_dir()}   (override with ${paths.ENV_DATA_DIR})')
-    print(f'NIST db     : {paths.nist_db_path()}')
-    print(f'NIST cache  : {paths.nist_cache_dir()}')
+    print(f'data folder    : {paths.data_dir()}   (override with ${paths.ENV_DATA_DIR})')
+    print(f'NIST Handbook  : {paths.nist_db_path()}')
+    print(f'Handbook cache : {paths.nist_cache_dir()}')
+    print(f'NIST ASD       : {paths.nist_asd_db_path()}')
+    print(f'ASD cache      : {paths.nist_asd_cache_dir()}')
+
+
+def _print_db_status(label: str, info: dict, build_hint: str) -> int:
+    print(f'{label}:')
+    print(f"  database : {info['path']}")
+    if not info['exists']:
+        print(f'  status   : not built (run `{build_hint}`)')
+        return 1
+    if 'error' in info:
+        print(f"  status   : unreadable ({info['error']}); rebuild with `{build_hint} --force`")
+        return 1
+    print(f"  size     : {info['size_bytes'] / 1e6:.1f} MB, {info['elements']} elements")
+    meta = info.get('meta') or {}
+    if meta.get('asd_version'):
+        print(f"  version  : NIST ASD v{meta['asd_version']} (retrieved {meta.get('retrieved_at', '?')})")
+    for table, n in info['rows'].items():
+        print(f'    {table:20s} {n:>8,} rows')
+    return 0
 
 
 def _cmd_nist_status(args):
-    info = query.database_info(args.db)
-    print(f"database : {info['path']}")
-    if not info['exists']:
-        print('status   : not built (run `elementbench nist build`)')
-        return 1
-    if 'error' in info:
-        print(f"status   : unreadable ({info['error']}); rebuild with `elementbench nist build`")
-        return 1
-    print(f"size     : {info['size_bytes'] / 1e6:.1f} MB, {info['elements']} elements")
-    for table, n in info['rows'].items():
-        print(f'  {table:20s} {n:>8,} rows')
+    if args.source == 'asd':
+        return _print_db_status(
+            'NIST ASD',
+            asd_query.asd_database_info(args.db),
+            'elementbench nist build --source asd',
+        )
+    hb_rc = _print_db_status(
+        'NIST Handbook',
+        query.database_info(args.db),
+        'elementbench nist build',
+    )
+    if args.source == 'all' and args.db is None:
+        print()
+        _print_db_status(
+            'NIST ASD',
+            asd_query.asd_database_info(),
+            'elementbench nist build --source asd',
+        )
+    return hb_rc
+
+
+def _cmd_nist_build(args):
+    if args.source == 'asd':
+        summary = asd_build.build_asd_database(
+            db_path=args.db,
+            elements=args.elements or None,
+            stages=args.stages,
+            wl_min_nm=args.wl_min,
+            wl_max_nm=args.wl_max,
+            force_refresh=args.force,
+            cache_dir=args.cache_dir,
+            use_cache=not args.no_cache,
+        )
+        print(
+            f"ASD build complete: {summary['inserted']:,} inserted, "
+            f"{summary['total_lines']:,} total lines across {summary['elements']} element(s)."
+        )
+        return 0
+    build.run(args)
     return 0
 
 def _cmd_mcp(args):
@@ -144,13 +192,23 @@ def main(argv: list[str] | None = None) -> int:
                          help='enable WebView2 DevTools inspector (F12)')
     app_cmd.set_defaults(func=_cmd_app)
 
-    nist = sub.add_parser('nist', help='NIST Handbook line database')
+    nist = sub.add_parser('nist', help='NIST Handbook and ASD line databases')
     nist_sub = nist.add_subparsers(dest='nist_command', required=True)
-    b = nist_sub.add_parser('build', help='build or top up the database (downloads from physics.nist.gov)')
+    b = nist_sub.add_parser('build', help='build or top up a local NIST database (downloads from physics.nist.gov)')
+    b.add_argument('--source', choices=('handbook', 'asd'), default='handbook',
+                   help='which NIST database to build (default: handbook)')
     build.add_arguments(b)
-    b.set_defaults(func=build.run)
-    s = nist_sub.add_parser('status', help='show whether the database exists and its row counts')
-    s.add_argument('--db', help='database file (default: the elementbench data folder)')
+    b.add_argument('--stages', nargs='+', default=list(asd_build.DEFAULT_STAGES),
+                   help='ASD only: ion stages to fetch (default: I II)')
+    b.add_argument('--wl-min', type=float, default=asd_build.DEFAULT_WL_RANGE_NM[0],
+                   help='ASD only: lower wavelength bound in nm (default: 180)')
+    b.add_argument('--wl-max', type=float, default=asd_build.DEFAULT_WL_RANGE_NM[1],
+                   help='ASD only: upper wavelength bound in nm (default: 1100)')
+    b.set_defaults(func=_cmd_nist_build)
+    s = nist_sub.add_parser('status', help='show whether the NIST databases exist and their row counts')
+    s.add_argument('--source', choices=('all', 'handbook', 'asd'), default='all',
+                   help='which database status to inspect (default: all)')
+    s.add_argument('--db', help='database file override (default: the elementbench data folder)')
     s.set_defaults(func=_cmd_nist_status)
 
     mcp = sub.add_parser('mcp', help='run the MCP server (for remote analysis)')

@@ -276,7 +276,7 @@ groundwork for Saha-Boltzmann scoring in Milestone 8.
     `ek_flags`, `unc_obs_nm`, `unc_ritz_nm`, `transition_type`, `has_aki`, cm⁻¹ energies, and
     2 initial indexes).
   - Implement `_split_value_flags()` and `parse_asd_lines(text, element, default_stage)`.
-- [ ] **Commit 2a — ASD Read-Only Queries, CLI Build & Profiling Hook**
+- [x] **Commit 2a — ASD Read-Only Queries, CLI Build & Profiling Hook**
   - Add `asd_query.py` (`asd_database_info` with `PRAGMA table_info`, `asd_elements`, `asd_lines`,
     `asd_lines_near`, converting cm⁻¹ → eV on query; Handbook remains default for `select_lines`).
   - Wire `elementbench nist build --source asd`, `elementbench nist status` (both DBs), and ASD
